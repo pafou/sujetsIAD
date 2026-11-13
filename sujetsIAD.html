@@ -391,7 +391,75 @@
   .pl-ms:hover span, .pl-ms:focus-visible span { text-decoration: underline; text-underline-offset: 2px; }
   .pl-ms:hover { z-index: 5; }
   .pl-ms:hover span { max-width: none; background: var(--white); box-shadow: 0 2px 8px rgba(38,51,73,.15); }
+  /* Séparation des trimestres */
+  .pl-track.quarters {
+    background-image:
+      linear-gradient(to right, var(--grey-mid) 1px, transparent 1px),
+      linear-gradient(to right, var(--grey-light) 1px, transparent 1px);
+    background-size: var(--qw) 100%, var(--mw) 100%;
+  }
+  .pl-month.q-start { border-left: 1px solid var(--grey-mid); }
+  .pl-more {
+    position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
+    font-size: 11px; font-weight: 700; color: var(--grey); background: var(--grey-light); padding: 1px 6px;
+  }
+  .pl-more.left { left: 4px; }
+  .pl-more.right { right: 4px; }
+  .pl-more.left ~ .pl-nojalon { padding-left: 44px; }
   .pl-nojalon { position: sticky; left: calc(var(--label-w) + 12px); top: 0; line-height: var(--row-h); font-size: 12px; font-style: italic; color: var(--grey-mid); }
+
+  /* ---------- Impression (A4 paysage) ---------- */
+  .print-head { display: none; }
+  @media print {
+    @page { size: A4 landscape; margin: 10mm; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    html, body { background: #fff; height: auto; }
+    body { font-size: 11px; }
+    header, .hero, aside, .toolbar, .pl-toolbar, footer, .toast, dialog,
+    .card .actions, .add-card, .theme-head .icon-btn { display: none !important; }
+    .layout { display: block; max-width: none; padding: 0; }
+
+    .print-head {
+      display: flex; align-items: center; gap: 12px;
+      padding-bottom: 8px; margin-bottom: 8px; border-bottom: 2px solid var(--da-blue);
+    }
+    .print-head .bias { width: 8px; height: 30px; background: var(--da-blue); transform: skewX(calc(-1 * var(--bias))); flex: none; }
+    .print-head .txt { flex: 1; }
+    .print-head h1 { margin: 0; font-size: 16px; letter-spacing: .1em; text-transform: uppercase; color: var(--da-blue); }
+    .print-head p { margin: 2px 0 0; font-size: 10px; color: var(--grey); }
+    .print-head .legend { margin: 0; font-size: 10px; }
+
+    .planning { --label-w: 190px; --row-h: 40px; overflow: visible; border: 1px solid var(--grey-mid); width: 1040px; }
+    .pl-row { break-inside: avoid; page-break-inside: avoid; }
+    .pl-theme { break-after: avoid; page-break-after: avoid; }
+    .pl-head { position: static; }
+    .pl-head .pl-label, .pl-head .pl-track { min-height: 30px; }
+    .pl-month { padding: 2px 4px; font-size: 10px; }
+    .pl-theme .pl-label, .pl-theme .pl-track { min-height: 24px; }
+    .pl-theme .pl-label { font-size: 10px; }
+    .pl-label { position: static; padding-left: 8px; }
+    .pl-label .icon-btn { display: none; }
+    .pl-sujet .pl-label button.title { font-size: 11px; white-space: normal; line-height: 1.2; }
+    .pl-sujet:hover .pl-track { background-color: transparent; }
+
+    /* Jalons : étiquettes alternées au-dessus / au-dessous du marqueur */
+    .pl-ms { cursor: default; }
+    .pl-ms i { width: 10px; height: 10px; }
+    .pl-ms.next i { width: 12px; height: 12px; }
+    .pl-ms.up span, .pl-ms.down span {
+      position: absolute; left: -2px; font-size: 9px; line-height: 1.1;
+      max-width: var(--lw); background: transparent; padding: 0;
+    }
+    .pl-ms.up span { bottom: calc(100% + 1px); }
+    .pl-ms.down span { top: calc(100% + 1px); }
+    .pl-ms span b { color: var(--da-blue); }
+    .pl-ms.past span b { color: var(--grey-mid); }
+    .pl-ms:hover span { box-shadow: none; max-width: var(--lw); }
+
+    /* Vue sujets imprimée */
+    .card { break-inside: avoid; box-shadow: none !important; }
+    .theme-section { break-inside: auto; }
+  }
 
   /* ---------- Dialogue ---------- */
   dialog {
@@ -637,7 +705,7 @@
   // Préférences d'affichage propres au navigateur
   const PREFS_KEY = 'sujetsIAD.prefs';
   const prefs = (() => {
-    const def = { view: 'sujets', zoom: 'normal', showEmpty: false };
+    const def = { view: 'sujets', zoom: 'normal', showEmpty: false, range: 'all' };
     try { return { ...def, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch (e) { return def; }
   })();
   const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {} };
@@ -715,23 +783,48 @@
   const parseISO = (iso) => { const [y, m, d] = iso.split('-').map(Number); return { y, m: m - 1, d }; };
   const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
 
+  // Impression : A4 paysage, marges 10 mm → 277 mm utiles ≈ 1040 px CSS
+  const PRINT_W = 1040, PRINT_LABEL_W = 190;
+  let printing = false;
+
   function renderPlanning(content, themes) {
     const prevScroll = content.querySelector('.planning')?.scrollLeft;
     const today = todayISO();
-    const MW = ZOOMS[prefs.zoom] || ZOOMS.normal;
+    let MW = ZOOMS[prefs.zoom] || ZOOMS.normal;
+    const tp = parseISO(today);
+
+    // Période « trimestre en cours + 4 trimestres suivants » = 15 mois
+    const QUARTERS = 5;
+    const range = prefs.range === 'q5' ? (() => {
+      const qm = Math.floor(tp.m / 3) * 3;
+      const end = new Date(tp.y, qm + QUARTERS * 3, 0); // dernier jour du 15e mois
+      const p = n => String(n).padStart(2, '0');
+      return {
+        start: { y: tp.y, m: qm },
+        from: `${tp.y}-${p(qm + 1)}-01`,
+        to: `${end.getFullYear()}-${p(end.getMonth() + 1)}-${p(end.getDate())}`,
+      };
+    })() : null;
+    const inRange = (j) => !range || (j.date >= range.from && j.date <= range.to);
 
     // Lignes à afficher, regroupées par thème
     const groups = [];
     for (const t of themes) {
       const sujets = state.sujets
         .filter(s => s.themeId === t.id && matches(s))
-        .filter(s => prefs.showEmpty || (s.jalons || []).length);
+        .filter(s => prefs.showEmpty || (s.jalons || []).some(inRange));
       if (sujets.length) groups.push({ t, sujets });
     }
-    const dates = groups.flatMap(g => g.sujets.flatMap(s => (s.jalons || []).map(j => j.date)));
+    const dates = groups.flatMap(g => g.sujets.flatMap(s => (s.jalons || []).filter(inRange).map(j => j.date)));
 
     const toolbar = `
       <div class="pl-toolbar">
+        <div class="group"><span class="lbl">Période</span>
+          <div class="seg">
+            <button data-action="pl-range" data-id="all" class="${range ? '' : 'active'}">Tous les jalons</button>
+            <button data-action="pl-range" data-id="q5" class="${range ? 'active' : ''}" title="Trimestre en cours et les 4 trimestres suivants">Trimestre en cours + 4</button>
+          </div>
+        </div>
         <div class="group"><span class="lbl">Échelle</span>
           <div class="seg">${Object.keys(ZOOMS).map(z =>
             `<button data-action="pl-zoom" data-id="${z}" class="${prefs.zoom === z ? 'active' : ''}">${{ compact: 'Compacte', normal: 'Normale', large: 'Large' }[z]}</button>`).join('')}
@@ -739,6 +832,9 @@
         </div>
         <label class="chk"><input type="checkbox" id="plShowEmpty" ${prefs.showEmpty ? 'checked' : ''}> Afficher les sujets sans jalon</label>
         <button class="btn ghost small" data-action="pl-today">Aujourd'hui</button>
+        <button class="btn small" data-action="pl-print" title="Imprimer le planning (A4 paysage)">
+          <svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></svg>Imprimer
+        </button>
         <div class="legend">
           <span><i class="past"></i>Passé</span><span><i class="next"></i>Prochain</span>
           <span><i class="fut"></i>À venir</span><span><i class="today"></i>Aujourd'hui</span>
@@ -747,19 +843,29 @@
 
     if (!groups.length) {
       content.innerHTML = toolbar + `<div class="empty-state"><h2>Aucun jalon à afficher</h2>
-        <p>${query ? `Aucun sujet ne correspond à « ${esc(query)} ».` : 'Ajoutez des jalons à vos sujets (icône calendrier sur chaque carte) pour les voir ici.'}</p></div>`;
+        <p>${query ? `Aucun sujet ne correspond à « ${esc(query)} ».`
+          : range ? `Aucun jalon entre le ${fmtDate(range.from)} et le ${fmtDate(range.to)}.`
+          : 'Ajoutez des jalons à vos sujets (icône calendrier sur chaque carte) pour les voir ici.'}</p></div>`;
       return;
     }
 
-    // Période : du mois du premier jalon (ou d'aujourd'hui) au mois du dernier, + 1 mois de marge
-    const all = [...dates, today].sort();
-    const a = parseISO(all[0]), b = parseISO(all[all.length - 1]);
-    const start = { y: a.y, m: a.m - 1 };
-    const nMonths = (b.y - a.y) * 12 + (b.m - a.m) + 3;
+    // Période : soit les 5 trimestres, soit du mois du premier jalon (ou d'aujourd'hui) au dernier, + 1 mois de marge
+    let start, nMonths;
+    if (range) {
+      start = range.start;
+      nMonths = QUARTERS * 3;
+    } else {
+      const all = [...dates, today].sort();
+      const a = parseISO(all[0]), b = parseISO(all[all.length - 1]);
+      start = { y: a.y, m: a.m - 1 };
+      nMonths = (b.y - a.y) * 12 + (b.m - a.m) + 3;
+    }
     const months = Array.from({ length: nMonths }, (_, i) => {
       const d = new Date(start.y, start.m + i, 1);
       return { y: d.getFullYear(), m: d.getMonth() };
     });
+    // À l'impression, la frise est ajustée pour tenir dans la largeur d'une page A4 paysage
+    if (printing) MW = (PRINT_W - PRINT_LABEL_W) / nMonths;
     const W = nMonths * MW;
     const x = (iso) => {
       const p = parseISO(iso);
@@ -767,39 +873,61 @@
       return idx * MW + ((p.d - 0.5) / daysIn(p.y, p.m)) * MW;
     };
     const todayX = x(today);
-    const tp = parseISO(today);
-    const trackStyle = `style="width:${W}px; --mw:${MW}px; --today-x:${todayX}px"`;
+    const trackStyle = `style="width:${W}px; --mw:${MW}px; --qw:${MW * 3}px; --today-x:${todayX}px"`;
+    const trackCls = `pl-track today${range ? ' quarters' : ''}`;
 
     let html = `<div class="pl-row pl-head"><div class="pl-label">Thèmes / sujets</div>
-      <div class="pl-track today" ${trackStyle}>${months.map((mo, i) => {
+      <div class="${trackCls}" ${trackStyle}>${months.map((mo, i) => {
         const cur = mo.y === tp.y && mo.m === tp.m;
-        const showYear = i === 0 || mo.m === 0;
-        return `<div class="pl-month ${cur ? 'current' : ''}" style="left:${i * MW}px">
-          ${showYear ? `<b>${mo.y}</b>` : '<b>&nbsp;</b>'}${MONTHS[mo.m]}</div>`;
+        const qStart = range && mo.m % 3 === 0;
+        const top = range
+          ? (qStart ? `T${mo.m / 3 + 1} ${mo.y}` : '&nbsp;')
+          : (i === 0 || mo.m === 0 ? mo.y : '&nbsp;');
+        const label = MW < 40 ? MONTHS[mo.m].slice(0, 1).toUpperCase() : MONTHS[mo.m];
+        return `<div class="pl-month ${cur ? 'current' : ''} ${qStart ? 'q-start' : ''}" style="left:${i * MW}px">
+          <b>${top}</b>${label}</div>`;
       }).join('')}</div></div>`;
 
     for (const { t, sujets } of groups) {
       html += `<div class="pl-row pl-theme">
         <div class="pl-label" title="${esc(t.name)}"><span class="bias" style="background:${t.color}"></span>
           <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.name)}</span><span class="n">${sujets.length}</span></div>
-        <div class="pl-track today" ${trackStyle}></div></div>`;
+        <div class="${trackCls}" ${trackStyle}></div></div>`;
 
       for (const s of sujets) {
-        const js = sortJalons(s.jalons);
-        const nextIdx = js.findIndex(j => j.date >= today);
+        const allJs = sortJalons(s.jalons);
+        const nextId = allJs.find(j => j.date >= today)?.id;
+        const js = allJs.filter(inRange);
+        const before = range ? allJs.filter(j => j.date < range.from).length : 0;
+        const after = range ? allJs.filter(j => j.date > range.to).length : 0;
         const xs = js.map(j => x(j.date));
         let track = '';
-        if (js.length > 1) track += `<div class="pl-span" style="left:${xs[0]}px; width:${xs[xs.length - 1] - xs[0]}px"></div>`;
+        // la barre relie aussi les jalons hors période (coupée au bord de la frise)
+        const spanL = before ? 0 : xs[0], spanR = after ? W : xs[xs.length - 1];
+        if (js.length + (before ? 1 : 0) + (after ? 1 : 0) > 1 && spanL != null && spanR != null) {
+          track += `<div class="pl-span" style="left:${spanL}px; width:${spanR - spanL}px"></div>`;
+        }
+        if (before) track += `<span class="pl-more left" title="${before} jalon(s) avant le ${fmtDate(range.from)}">◀ ${before}</span>`;
+        if (after) track += `<span class="pl-more right" title="${after} jalon(s) après le ${fmtDate(range.to)}">${after} ▶</span>`;
         track += js.map((j, i) => {
-          const cls = j.date < today ? 'past' : (i === nextIdx ? 'next' : '');
+          const cls = j.date < today ? 'past' : (j.id === nextId ? 'next' : '');
+          if (printing) {
+            // Impression : étiquettes alternées au-dessus / au-dessous, avec la date (pas de survol sur papier)
+            const pos = i % 2 ? 'down' : 'up';
+            const room = i < js.length - 2 ? xs[i + 2] - xs[i] - 8 : Math.max(W - xs[i] - 4, 60);
+            const p = parseISO(j.date);
+            const d = `${String(p.d).padStart(2, '0')}/${String(p.m + 1).padStart(2, '0')}`;
+            return `<div class="pl-ms ${cls} ${pos}" style="left:${Math.max(xs[i], 8)}px; --lw:${Math.max(room, 30)}px">
+              <i></i><span><b>${d}</b> ${esc(j.title)}</span></div>`;
+          }
           // largeur d'étiquette disponible jusqu'au jalon suivant
           const room = i < js.length - 1 ? xs[i + 1] - xs[i] - 26 : 220;
           const lw = room < 24 ? 0 : Math.min(room, 220);
-          return `<button class="pl-ms ${cls}" style="left:${xs[i]}px; --lw:${lw}px"
+          return `<button class="pl-ms ${cls}" style="left:${Math.max(xs[i], 8)}px; --lw:${lw}px"
             data-action="edit-jalon" data-sujet="${s.id}" data-id="${j.id}"
             title="${esc(fmtDate(j.date))} — ${esc(j.title)}"><i></i><span>${highlight(j.title)}</span></button>`;
         }).join('');
-        if (!js.length) track += `<span class="pl-nojalon">Aucun jalon</span>`;
+        if (!js.length) track += `<span class="pl-nojalon">${allJs.length ? 'Aucun jalon sur la période' : 'Aucun jalon'}</span>`;
 
         html += `<div class="pl-row pl-sujet" style="--accent:${t.color}">
           <div class="pl-label">
@@ -810,11 +938,50 @@
       }
     }
 
-    content.innerHTML = toolbar + `<div class="planning"><div class="pl-inner">${html}</div></div>`;
+    // En-tête visible uniquement à l'impression
+    const fmtMonth = (mo) => `${MONTHS[mo.m]} ${mo.y}`;
+    const filters = [
+      current === ALL ? 'Tous les thèmes' : `Thème : ${state.themes.find(t => t.id === current)?.name || ''}`,
+      query ? `Filtre : « ${query} »` : '',
+    ].filter(Boolean).join(' · ');
+    const printHead = `
+      <div class="print-head">
+        <span class="bias"></span>
+        <div class="txt">
+          <h1>Planning des sujets IAD</h1>
+          <p>${esc(filters)} · ${fmtMonth(months[0])} – ${fmtMonth(months[months.length - 1])} · Édité le ${fmtDate(today)}</p>
+        </div>
+        <div class="legend">
+          <span><i class="past"></i>Passé</span><span><i class="next"></i>Prochain</span>
+          <span><i class="fut"></i>À venir</span><span><i class="today"></i>Aujourd'hui</span>
+        </div>
+      </div>`;
+
+    content.innerHTML = toolbar + printHead +
+      `<div class="planning${printing ? ' printing' : ''}"><div class="pl-inner">${html}</div></div>`;
+    if (printing) return;
     const pl = content.querySelector('.planning');
     if (prevScroll != null) pl.scrollLeft = prevScroll;
     else scrollToToday(pl, todayX);
   }
+
+  // Avant / après impression (bouton « Imprimer » ou Ctrl/Cmd + P)
+  let scrollBeforePrint = null;
+  window.addEventListener('beforeprint', () => {
+    if (prefs.view !== 'planning' || printing) return;
+    scrollBeforePrint = $('.planning')?.scrollLeft ?? null;
+    printing = true;
+    $('#content').innerHTML = '';
+    render();
+  });
+  window.addEventListener('afterprint', () => {
+    if (!printing) return;
+    printing = false;
+    $('#content').innerHTML = '';
+    render();
+    const pl = $('.planning');
+    if (pl && scrollBeforePrint != null) pl.scrollLeft = scrollBeforePrint;
+  });
 
   function scrollToToday(pl, todayX) {
     pl = pl || $('.planning');
@@ -1031,6 +1198,12 @@
       if (pl2 && ratio != null) pl2.scrollLeft = ratio * ZOOMS[id] - pl2.clientWidth / 2;
     }
     else if (action === 'pl-today') scrollToToday();
+    else if (action === 'pl-print') window.print();
+    else if (action === 'pl-range') {
+      prefs.range = id; savePrefs();
+      $('#content').innerHTML = ''; // repositionne la frise sur aujourd'hui
+      render();
+    }
     else if (action === 'add-jalon') openJalon(sujet);
     else if (action === 'edit-jalon') openJalon(sujet, id);
     else if (action === 'add-theme') openTheme();
