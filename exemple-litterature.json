@@ -1,0 +1,364 @@
+{
+  "format": "sujetsIAD",
+  "version": 1,
+  "exportedAt": "2026-11-13T21:30:00.000Z",
+  "themes": [
+    {
+      "id": "th-roman",
+      "name": "Le roman",
+      "description": "Genre narratif en prose, de ses origines à ses formes contemporaines.",
+      "color": "#324B6B"
+    },
+    {
+      "id": "th-poesie",
+      "name": "La poésie",
+      "description": "Formes, mouvements et grandes voix poétiques.",
+      "color": "#0085CC"
+    },
+    {
+      "id": "th-theatre",
+      "name": "Le théâtre",
+      "description": "Texte et représentation : tragédie, comédie, drame.",
+      "color": "#724896"
+    },
+    {
+      "id": "th-humanisme",
+      "name": "Humanisme et Renaissance",
+      "description": "XVIe siècle : redécouverte de l'Antiquité et place de l'homme.",
+      "color": "#006B73"
+    },
+    {
+      "id": "th-lumieres",
+      "name": "Les Lumières",
+      "description": "XVIIIe siècle : raison, critique et esprit encyclopédique.",
+      "color": "#EBAB00"
+    },
+    {
+      "id": "th-romantisme",
+      "name": "Le romantisme",
+      "description": "Lyrisme, sensibilité et engagement au XIXe siècle.",
+      "color": "#D7004D"
+    },
+    {
+      "id": "th-realisme",
+      "name": "Réalisme et naturalisme",
+      "description": "Représenter le réel et la société dans toute sa vérité.",
+      "color": "#616A74"
+    },
+    {
+      "id": "th-surrealisme",
+      "name": "Le surréalisme",
+      "description": "Libérer l'imaginaire et l'inconscient.",
+      "color": "#5887DA"
+    },
+    {
+      "id": "th-autobio",
+      "name": "L'écriture de soi",
+      "description": "Autobiographie, mémoires, journal intime et autofiction.",
+      "color": "#00A078"
+    },
+    {
+      "id": "th-argumentation",
+      "name": "La littérature d'idées",
+      "description": "Essai, apologue, pamphlet : convaincre et persuader.",
+      "color": "#263349"
+    },
+    {
+      "id": "th-francophonie",
+      "name": "Littératures francophones",
+      "description": "Voix de langue française hors de France.",
+      "color": "#FD5000"
+    }
+  ],
+  "sujets": [
+    {
+      "id": "sj-01",
+      "themeId": "th-roman",
+      "title": "Le personnage de roman",
+      "description": "Comment le personnage évolue-t-il du héros exemplaire à l'anti-héros ?\nExemples : La Princesse de Clèves, Le Rouge et le Noir, L'Étranger.",
+      "jalons": [
+        {
+          "id": "sj-01-j1",
+          "date": "2026-09-15",
+          "title": "Choix du corpus"
+        },
+        {
+          "id": "sj-01-j2",
+          "date": "2026-11-04",
+          "title": "Lecture de La Princesse de Clèves"
+        },
+        {
+          "id": "sj-01-j3",
+          "date": "2026-12-10",
+          "title": "Remise du plan détaillé"
+        },
+        {
+          "id": "sj-01-j4",
+          "date": "2027-01-20",
+          "title": "Soutenance"
+        }
+      ]
+    },
+    {
+      "id": "sj-02",
+      "themeId": "th-roman",
+      "title": "Le roman épistolaire",
+      "description": "La lettre comme dispositif narratif : polyphonie et manipulation dans Les Liaisons dangereuses.",
+      "jalons": []
+    },
+    {
+      "id": "sj-03",
+      "themeId": "th-roman",
+      "title": "Le Nouveau Roman",
+      "description": "Robbe-Grillet, Sarraute, Butor : la remise en cause de l'intrigue et du personnage.",
+      "jalons": []
+    },
+    {
+      "id": "sj-04",
+      "themeId": "th-roman",
+      "title": "Incipit et excipit",
+      "description": "Analyser l'art d'ouvrir et de clore un roman.",
+      "jalons": []
+    },
+    {
+      "id": "sj-05",
+      "themeId": "th-poesie",
+      "title": "Le sonnet, une forme fixe",
+      "description": "De Ronsard à Baudelaire : contraintes et liberté du sonnet.",
+      "jalons": []
+    },
+    {
+      "id": "sj-06",
+      "themeId": "th-poesie",
+      "title": "Le poème en prose",
+      "description": "Aloysius Bertrand, Baudelaire (Le Spleen de Paris), Rimbaud (Illuminations).",
+      "jalons": []
+    },
+    {
+      "id": "sj-07",
+      "themeId": "th-poesie",
+      "title": "Le poète maudit",
+      "description": "Verlaine, Rimbaud, Corbière : une figure entre mythe et réalité.",
+      "jalons": []
+    },
+    {
+      "id": "sj-08",
+      "themeId": "th-theatre",
+      "title": "La tragédie classique",
+      "description": "Règle des trois unités, bienséance et vraisemblance chez Racine et Corneille.",
+      "jalons": [
+        {
+          "id": "sj-08-j1",
+          "date": "2026-10-01",
+          "title": "Lecture de Phèdre"
+        },
+        {
+          "id": "sj-08-j2",
+          "date": "2026-11-25",
+          "title": "Sortie au théâtre"
+        },
+        {
+          "id": "sj-08-j3",
+          "date": "2027-02-05",
+          "title": "Dissertation"
+        }
+      ]
+    },
+    {
+      "id": "sj-09",
+      "themeId": "th-theatre",
+      "title": "Le rire chez Molière",
+      "description": "Comique de mots, de gestes, de situation et de caractère au service de la critique sociale.",
+      "jalons": []
+    },
+    {
+      "id": "sj-10",
+      "themeId": "th-theatre",
+      "title": "Le théâtre de l'absurde",
+      "description": "Ionesco et Beckett : un langage qui tourne à vide.",
+      "jalons": []
+    },
+    {
+      "id": "sj-11",
+      "themeId": "th-theatre",
+      "title": "Mise en scène et interprétation",
+      "description": "Comment une mise en scène renouvelle-t-elle le sens d'un texte ?",
+      "jalons": []
+    },
+    {
+      "id": "sj-12",
+      "themeId": "th-theatre",
+      "title": "Le drame romantique",
+      "description": "Hernani et la bataille de 1830 : rompre avec les règles classiques.",
+      "jalons": []
+    },
+    {
+      "id": "sj-13",
+      "themeId": "th-humanisme",
+      "title": "L'éducation selon Rabelais",
+      "description": "La lettre de Gargantua à Pantagruel : un programme humaniste.",
+      "jalons": []
+    },
+    {
+      "id": "sj-14",
+      "themeId": "th-humanisme",
+      "title": "Montaigne et les Essais",
+      "description": "« Je suis moi-même la matière de mon livre » : naissance de l'essai.",
+      "jalons": []
+    },
+    {
+      "id": "sj-15",
+      "themeId": "th-lumieres",
+      "title": "Le conte philosophique",
+      "description": "Candide, Zadig : divertir pour mieux faire réfléchir.",
+      "jalons": [
+        {
+          "id": "sj-15-j1",
+          "date": "2026-11-20",
+          "title": "Lecture de Candide"
+        },
+        {
+          "id": "sj-15-j2",
+          "date": "2026-12-18",
+          "title": "Exposé oral"
+        }
+      ]
+    },
+    {
+      "id": "sj-16",
+      "themeId": "th-lumieres",
+      "title": "L'Encyclopédie",
+      "description": "Diderot et d'Alembert : diffuser le savoir contre l'obscurantisme.",
+      "jalons": []
+    },
+    {
+      "id": "sj-17",
+      "themeId": "th-lumieres",
+      "title": "Le regard étranger",
+      "description": "Les Lettres persanes : critiquer la société par le décentrement.",
+      "jalons": []
+    },
+    {
+      "id": "sj-18",
+      "themeId": "th-romantisme",
+      "title": "Le lyrisme romantique",
+      "description": "Lamartine, Musset, Hugo : l'expression du moi et de la mélancolie.",
+      "jalons": []
+    },
+    {
+      "id": "sj-19",
+      "themeId": "th-romantisme",
+      "title": "Le mal du siècle",
+      "description": "René, Confession d'un enfant du siècle : une génération désenchantée.",
+      "jalons": []
+    },
+    {
+      "id": "sj-20",
+      "themeId": "th-realisme",
+      "title": "Balzac et La Comédie humaine",
+      "description": "Un projet total : faire concurrence à l'état civil.",
+      "jalons": []
+    },
+    {
+      "id": "sj-21",
+      "themeId": "th-realisme",
+      "title": "Zola et le roman expérimental",
+      "description": "Les Rougon-Macquart : hérédité, milieu et méthode scientifique.",
+      "jalons": [
+        {
+          "id": "sj-21-j1",
+          "date": "2026-10-12",
+          "title": "Lecture de L'Assommoir"
+        },
+        {
+          "id": "sj-21-j2",
+          "date": "2027-03-03",
+          "title": "Commentaire composé"
+        }
+      ]
+    },
+    {
+      "id": "sj-22",
+      "themeId": "th-realisme",
+      "title": "Flaubert et le style",
+      "description": "Madame Bovary : impersonnalité et ironie.",
+      "jalons": []
+    },
+    {
+      "id": "sj-23",
+      "themeId": "th-realisme",
+      "title": "La nouvelle réaliste",
+      "description": "Maupassant : la brièveté au service d'une vision noire du monde.",
+      "jalons": []
+    },
+    {
+      "id": "sj-24",
+      "themeId": "th-surrealisme",
+      "title": "L'écriture automatique",
+      "description": "Breton et Soupault, Les Champs magnétiques : dicter la pensée sans contrôle de la raison.",
+      "jalons": []
+    },
+    {
+      "id": "sj-25",
+      "themeId": "th-autobio",
+      "title": "Le pacte autobiographique",
+      "description": "Philippe Lejeune : identité de l'auteur, du narrateur et du personnage.",
+      "jalons": []
+    },
+    {
+      "id": "sj-26",
+      "themeId": "th-autobio",
+      "title": "Les Confessions de Rousseau",
+      "description": "Se montrer « dans toute la vérité de la nature ».",
+      "jalons": []
+    },
+    {
+      "id": "sj-27",
+      "themeId": "th-autobio",
+      "title": "L'autofiction",
+      "description": "Doubrovsky, Ernaux, Carrère : entre fiction et vérité de soi.",
+      "jalons": [
+        {
+          "id": "sj-27-j1",
+          "date": "2027-01-15",
+          "title": "Rencontre avec une autrice"
+        }
+      ]
+    },
+    {
+      "id": "sj-28",
+      "themeId": "th-argumentation",
+      "title": "La fable",
+      "description": "La Fontaine : instruire et plaire, morale explicite ou implicite.",
+      "jalons": []
+    },
+    {
+      "id": "sj-29",
+      "themeId": "th-argumentation",
+      "title": "L'éloquence engagée",
+      "description": "Hugo contre la peine de mort, Zola et « J'accuse… ! ».",
+      "jalons": []
+    },
+    {
+      "id": "sj-30",
+      "themeId": "th-argumentation",
+      "title": "L'utopie",
+      "description": "De Thomas More à l'abbaye de Thélème : imaginer une société idéale.",
+      "jalons": []
+    },
+    {
+      "id": "sj-31",
+      "themeId": "th-francophonie",
+      "title": "La négritude",
+      "description": "Césaire et Senghor : revendiquer une identité et une culture.",
+      "jalons": []
+    },
+    {
+      "id": "sj-32",
+      "themeId": "th-francophonie",
+      "title": "Littérature québécoise",
+      "description": "Gabrielle Roy, Anne Hébert : langue, territoire et identité.",
+      "jalons": []
+    }
+  ]
+}
