@@ -113,6 +113,7 @@
 
   /* ---------- Barre latérale ---------- */
   aside { align-self: start; position: sticky; top: 16px; }
+  main { min-width: 0; }
   @media (max-width: 860px) { aside { position: static; } }
   .panel { background: var(--white); border: 1px solid var(--grey-light); }
   .panel-title {
@@ -267,6 +268,131 @@
   .empty-state h2 { color: var(--da-blue); font-weight: 300; margin: 0 0 8px; }
   mark { background: var(--da-sec-3); color: inherit; padding: 0 1px; }
 
+  /* ---------- Menu principal ---------- */
+  .main-nav { display: flex; gap: 4px; align-self: stretch; margin-left: 24px; }
+  .main-nav button {
+    background: none; border: 0; cursor: pointer; font: inherit;
+    font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--grey); padding: 0 16px; position: relative;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .main-nav button svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; }
+  .main-nav button:hover { color: var(--da-blue); }
+  .main-nav button.active { color: var(--da-blue); }
+  .main-nav button.active::after {
+    content: ""; position: absolute; left: 10px; right: 10px; bottom: -18px; height: 4px;
+    background: var(--da-blue); transform: skewX(calc(-1 * var(--bias)));
+  }
+  @media (max-width: 700px) {
+    .main-nav { margin-left: 0; order: 3; width: 100%; }
+    .main-nav button.active::after { bottom: -6px; }
+    .main-nav button { padding: 8px 12px; }
+  }
+
+  /* ---------- Planning ---------- */
+  .pl-toolbar {
+    display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center;
+    background: var(--white); border: 1px solid var(--grey-light); border-bottom: 0;
+    padding: 12px 16px; font-size: 13px;
+  }
+  .pl-toolbar .group { display: flex; align-items: center; gap: 8px; }
+  .pl-toolbar .lbl { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--da-blue); }
+  .seg { display: inline-flex; border: 1px solid var(--da-blue); }
+  .seg button {
+    background: var(--white); color: var(--da-blue); border: 0; cursor: pointer;
+    font: inherit; font-size: 12px; font-weight: 700; padding: 5px 12px;
+  }
+  .seg button + button { border-left: 1px solid var(--da-blue); }
+  .seg button.active { background: var(--da-blue); color: var(--white); }
+  .pl-toolbar label.chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--grey-dark); }
+  .pl-toolbar label.chk input { accent-color: var(--da-blue); }
+  .legend { display: flex; gap: 14px; margin-left: auto; color: var(--grey); font-size: 12px; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; transform: skewX(calc(-1 * var(--bias))); border: 2px solid var(--da-blue); }
+  .legend i.past { background: var(--grey-mid); border-color: var(--grey-mid); }
+  .legend i.next { background: var(--da-blue); }
+  .legend i.fut { background: var(--white); }
+  .legend i.today { width: 2px; height: 14px; border: 0; background: var(--danger); transform: none; }
+
+  .planning {
+    --label-w: 260px; --row-h: 46px;
+    background: var(--white); border: 1px solid var(--grey-light);
+    overflow-x: auto; position: relative;
+  }
+  @media (max-width: 600px) { .planning { --label-w: 150px; } }
+  .pl-inner { width: max-content; min-width: 100%; }
+  .pl-row { display: flex; border-bottom: 1px solid var(--grey-light); }
+  .pl-label {
+    position: sticky; left: 0; z-index: 3; flex: none; width: var(--label-w);
+    background: var(--white); border-right: 1px solid var(--grey-light);
+    display: flex; align-items: center; gap: 8px; padding: 0 8px 0 14px; min-height: var(--row-h);
+  }
+  .pl-track {
+    position: relative; flex: none; min-height: var(--row-h);
+    background-image: linear-gradient(to right, var(--grey-light) 1px, transparent 1px);
+    background-size: var(--mw) 100%;
+  }
+  .pl-track.today::after {
+    content: ""; position: absolute; top: 0; bottom: -1px; left: var(--today-x); width: 2px;
+    background: var(--danger); opacity: .75; z-index: 1; pointer-events: none;
+  }
+  /* En-tête : mois */
+  .pl-head .pl-label, .pl-head .pl-track { background-color: #F4F5F7; min-height: 40px; }
+  .pl-head .pl-label { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--da-blue); }
+  .pl-month {
+    position: absolute; top: 0; bottom: 0; width: var(--mw); padding: 4px 8px;
+    border-left: 1px solid var(--grey-light); font-size: 12px; color: var(--grey);
+    display: flex; flex-direction: column; justify-content: center; line-height: 1.2; overflow: hidden; white-space: nowrap;
+  }
+  .pl-month b { font-size: 10px; letter-spacing: .1em; color: var(--da-blue); }
+  .pl-month.current { color: var(--da-blue); font-weight: 700; background: rgba(50,75,107,.06); }
+  .pl-head { position: sticky; top: 0; z-index: 4; }
+  /* Ligne de thème */
+  .pl-theme .pl-label {
+    font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--da-blue);
+    background: var(--da-blue-20);
+  }
+  .pl-theme .pl-label .bias { width: 6px; height: 18px; flex: none; transform: skewX(calc(-1 * var(--bias))); }
+  .pl-theme .pl-label span.n { margin-left: auto; font-weight: 400; color: var(--grey); letter-spacing: 0; }
+  .pl-theme .pl-track { background-color: rgba(214,219,225,.45); min-height: 34px; }
+  .pl-theme .pl-label { min-height: 34px; }
+  /* Ligne de sujet */
+  .pl-sujet .pl-label button.title {
+    flex: 1; min-width: 0; background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
+    font: inherit; font-size: 14px; color: var(--da-blue-dark);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .pl-sujet .pl-label button.title:hover { color: var(--da-blue); text-decoration: underline; text-underline-offset: 2px; }
+  .pl-sujet .pl-label .icon-btn { padding: 4px; opacity: .6; }
+  .pl-sujet:hover .pl-label .icon-btn { opacity: 1; }
+  .pl-sujet:hover .pl-track { background-color: #FAFAFB; }
+  .pl-span {
+    position: absolute; top: 50%; height: 4px; margin-top: -2px;
+    background: var(--accent); opacity: .25; pointer-events: none;
+  }
+  .pl-ms {
+    position: absolute; top: 50%; z-index: 2;
+    display: flex; align-items: center; gap: 6px;
+    transform: translate(-6px, -50%);
+    background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--grey-dark);
+  }
+  .pl-ms i {
+    flex: none; width: 12px; height: 12px; background: var(--white);
+    border: 2px solid var(--accent); transform: skewX(calc(-1 * var(--bias)));
+  }
+  .pl-ms span {
+    font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: var(--lw, 180px); background: rgba(255,255,255,.85); padding: 0 2px;
+  }
+  .pl-ms.past i { background: var(--grey-mid); border-color: var(--grey-mid); }
+  .pl-ms.past span { color: var(--grey-mid); }
+  .pl-ms.next i { background: var(--accent); width: 14px; height: 14px; }
+  .pl-ms.next span { font-weight: 700; color: var(--da-blue-dark); }
+  .pl-ms:hover span, .pl-ms:focus-visible span { text-decoration: underline; text-underline-offset: 2px; }
+  .pl-ms:hover { z-index: 5; }
+  .pl-ms:hover span { max-width: none; background: var(--white); box-shadow: 0 2px 8px rgba(38,51,73,.15); }
+  .pl-nojalon { position: sticky; left: calc(var(--label-w) + 12px); top: 0; line-height: var(--row-h); font-size: 12px; font-style: italic; color: var(--grey-mid); }
+
   /* ---------- Dialogue ---------- */
   dialog {
     border: 0; padding: 0; width: min(640px, calc(100vw - 32px));
@@ -333,6 +459,14 @@
         <span class="t2">Gestion des sujets par thème</span>
       </div>
     </div>
+    <nav class="main-nav" aria-label="Menu principal">
+      <button data-view="sujets">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Sujets
+      </button>
+      <button data-view="planning">
+        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4M7 14h4M10 17h6"/></svg>Planning
+      </button>
+    </nav>
     <div class="header-actions">
       <button class="btn ghost small" id="btnImport" title="Importer un fichier JSON">
         <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Importer
@@ -500,6 +634,13 @@
   let state = load();
   let current = ALL;
   let query = '';
+  // Préférences d'affichage propres au navigateur
+  const PREFS_KEY = 'sujetsIAD.prefs';
+  const prefs = (() => {
+    const def = { view: 'sujets', zoom: 'normal', showEmpty: false };
+    try { return { ...def, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch (e) { return def; }
+  })();
+  const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {} };
 
   function defaultState() {
     const t1 = uid(), t2 = uid();
@@ -568,6 +709,132 @@
     }).join('')}</ul>`;
   }
 
+  // ---------- Planning ----------
+  const ZOOMS = { compact: 60, normal: 110, large: 200 };
+  const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  const parseISO = (iso) => { const [y, m, d] = iso.split('-').map(Number); return { y, m: m - 1, d }; };
+  const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
+
+  function renderPlanning(content, themes) {
+    const prevScroll = content.querySelector('.planning')?.scrollLeft;
+    const today = todayISO();
+    const MW = ZOOMS[prefs.zoom] || ZOOMS.normal;
+
+    // Lignes à afficher, regroupées par thème
+    const groups = [];
+    for (const t of themes) {
+      const sujets = state.sujets
+        .filter(s => s.themeId === t.id && matches(s))
+        .filter(s => prefs.showEmpty || (s.jalons || []).length);
+      if (sujets.length) groups.push({ t, sujets });
+    }
+    const dates = groups.flatMap(g => g.sujets.flatMap(s => (s.jalons || []).map(j => j.date)));
+
+    const toolbar = `
+      <div class="pl-toolbar">
+        <div class="group"><span class="lbl">Échelle</span>
+          <div class="seg">${Object.keys(ZOOMS).map(z =>
+            `<button data-action="pl-zoom" data-id="${z}" class="${prefs.zoom === z ? 'active' : ''}">${{ compact: 'Compacte', normal: 'Normale', large: 'Large' }[z]}</button>`).join('')}
+          </div>
+        </div>
+        <label class="chk"><input type="checkbox" id="plShowEmpty" ${prefs.showEmpty ? 'checked' : ''}> Afficher les sujets sans jalon</label>
+        <button class="btn ghost small" data-action="pl-today">Aujourd'hui</button>
+        <div class="legend">
+          <span><i class="past"></i>Passé</span><span><i class="next"></i>Prochain</span>
+          <span><i class="fut"></i>À venir</span><span><i class="today"></i>Aujourd'hui</span>
+        </div>
+      </div>`;
+
+    if (!groups.length) {
+      content.innerHTML = toolbar + `<div class="empty-state"><h2>Aucun jalon à afficher</h2>
+        <p>${query ? `Aucun sujet ne correspond à « ${esc(query)} ».` : 'Ajoutez des jalons à vos sujets (icône calendrier sur chaque carte) pour les voir ici.'}</p></div>`;
+      return;
+    }
+
+    // Période : du mois du premier jalon (ou d'aujourd'hui) au mois du dernier, + 1 mois de marge
+    const all = [...dates, today].sort();
+    const a = parseISO(all[0]), b = parseISO(all[all.length - 1]);
+    const start = { y: a.y, m: a.m - 1 };
+    const nMonths = (b.y - a.y) * 12 + (b.m - a.m) + 3;
+    const months = Array.from({ length: nMonths }, (_, i) => {
+      const d = new Date(start.y, start.m + i, 1);
+      return { y: d.getFullYear(), m: d.getMonth() };
+    });
+    const W = nMonths * MW;
+    const x = (iso) => {
+      const p = parseISO(iso);
+      const idx = (p.y - months[0].y) * 12 + (p.m - months[0].m);
+      return idx * MW + ((p.d - 0.5) / daysIn(p.y, p.m)) * MW;
+    };
+    const todayX = x(today);
+    const tp = parseISO(today);
+    const trackStyle = `style="width:${W}px; --mw:${MW}px; --today-x:${todayX}px"`;
+
+    let html = `<div class="pl-row pl-head"><div class="pl-label">Thèmes / sujets</div>
+      <div class="pl-track today" ${trackStyle}>${months.map((mo, i) => {
+        const cur = mo.y === tp.y && mo.m === tp.m;
+        const showYear = i === 0 || mo.m === 0;
+        return `<div class="pl-month ${cur ? 'current' : ''}" style="left:${i * MW}px">
+          ${showYear ? `<b>${mo.y}</b>` : '<b>&nbsp;</b>'}${MONTHS[mo.m]}</div>`;
+      }).join('')}</div></div>`;
+
+    for (const { t, sujets } of groups) {
+      html += `<div class="pl-row pl-theme">
+        <div class="pl-label" title="${esc(t.name)}"><span class="bias" style="background:${t.color}"></span>
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.name)}</span><span class="n">${sujets.length}</span></div>
+        <div class="pl-track today" ${trackStyle}></div></div>`;
+
+      for (const s of sujets) {
+        const js = sortJalons(s.jalons);
+        const nextIdx = js.findIndex(j => j.date >= today);
+        const xs = js.map(j => x(j.date));
+        let track = '';
+        if (js.length > 1) track += `<div class="pl-span" style="left:${xs[0]}px; width:${xs[xs.length - 1] - xs[0]}px"></div>`;
+        track += js.map((j, i) => {
+          const cls = j.date < today ? 'past' : (i === nextIdx ? 'next' : '');
+          // largeur d'étiquette disponible jusqu'au jalon suivant
+          const room = i < js.length - 1 ? xs[i + 1] - xs[i] - 26 : 220;
+          const lw = room < 24 ? 0 : Math.min(room, 220);
+          return `<button class="pl-ms ${cls}" style="left:${xs[i]}px; --lw:${lw}px"
+            data-action="edit-jalon" data-sujet="${s.id}" data-id="${j.id}"
+            title="${esc(fmtDate(j.date))} — ${esc(j.title)}"><i></i><span>${highlight(j.title)}</span></button>`;
+        }).join('');
+        if (!js.length) track += `<span class="pl-nojalon">Aucun jalon</span>`;
+
+        html += `<div class="pl-row pl-sujet" style="--accent:${t.color}">
+          <div class="pl-label">
+            <button class="title" data-action="edit-sujet" data-id="${s.id}" title="${esc(s.title)}">${highlight(s.title)}</button>
+            <button class="icon-btn" data-action="add-jalon" data-sujet="${s.id}" title="Ajouter un jalon" aria-label="Ajouter un jalon">${ICON_JALON}</button>
+          </div>
+          <div class="pl-track today" ${trackStyle}>${track}</div></div>`;
+      }
+    }
+
+    content.innerHTML = toolbar + `<div class="planning"><div class="pl-inner">${html}</div></div>`;
+    const pl = content.querySelector('.planning');
+    if (prevScroll != null) pl.scrollLeft = prevScroll;
+    else scrollToToday(pl, todayX);
+  }
+
+  function scrollToToday(pl, todayX) {
+    pl = pl || $('.planning');
+    if (!pl) return;
+    if (todayX == null) {
+      const t = pl.querySelector('.pl-track.today');
+      todayX = parseFloat(getComputedStyle(t).getPropertyValue('--today-x'));
+    }
+    const labelW = pl.querySelector('.pl-label').offsetWidth;
+    pl.scrollLeft = Math.max(0, todayX - (pl.clientWidth - labelW) / 3);
+  }
+
+  function setView(v) {
+    prefs.view = v; savePrefs();
+    document.querySelectorAll('.main-nav button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+    $('#search').placeholder = v === 'planning' ? 'Filtrer le planning (sujet ou jalon)…' : 'Rechercher un sujet (titre ou description)…';
+    $('#content').innerHTML = '';
+    render();
+  }
+
   function render() {
     if (current !== ALL && !state.themes.some(t => t.id === current)) current = ALL;
     $('#statThemes').textContent = state.themes.length;
@@ -595,6 +862,7 @@
       return;
     }
     const themes = current === ALL ? state.themes : state.themes.filter(t => t.id === current);
+    if (prefs.view === 'planning') { renderPlanning(content, themes); return; }
     let html = '', shown = 0;
     for (const t of themes) {
       const sujets = state.sujets.filter(s => s.themeId === t.id && matches(s));
@@ -753,7 +1021,17 @@
     const a = e.target.closest('[data-action]');
     if (!a) return;
     const { action, id, theme, sujet } = a.dataset;
-    if (action === 'add-jalon') openJalon(sujet);
+    if (action === 'pl-zoom') {
+      // conserver la date au centre de l'écran lors du changement d'échelle
+      const pl = $('.planning');
+      const old = ZOOMS[prefs.zoom];
+      const ratio = pl ? (pl.scrollLeft + pl.clientWidth / 2) / old : null;
+      prefs.zoom = id; savePrefs(); render();
+      const pl2 = $('.planning');
+      if (pl2 && ratio != null) pl2.scrollLeft = ratio * ZOOMS[id] - pl2.clientWidth / 2;
+    }
+    else if (action === 'pl-today') scrollToToday();
+    else if (action === 'add-jalon') openJalon(sujet);
     else if (action === 'edit-jalon') openJalon(sujet, id);
     else if (action === 'add-theme') openTheme();
     else if (action === 'edit-theme') openTheme(id);
@@ -803,6 +1081,10 @@
     save(); dlgJalon.close(); render(); toast('Jalon supprimé');
   });
 
+  document.querySelectorAll('.main-nav button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'plShowEmpty') { prefs.showEmpty = e.target.checked; savePrefs(); render(); }
+  });
   $('#btnAddTheme').addEventListener('click', () => openTheme());
   $('#btnAddSujet').addEventListener('click', () => openSujet());
   $('#search').addEventListener('input', (e) => { query = e.target.value.trim(); render(); });
@@ -971,7 +1253,7 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
   }
 
-  render();
+  setView(prefs.view === "planning" ? "planning" : "sujets");
 })();
 </script>
 </body>
