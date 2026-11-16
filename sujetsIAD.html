@@ -408,6 +408,35 @@
   .pl-more.left ~ .pl-nojalon { padding-left: 44px; }
   .pl-nojalon { position: sticky; left: calc(var(--label-w) + 12px); top: 0; line-height: var(--row-h); font-size: 12px; font-style: italic; color: var(--grey-mid); }
 
+  /* ---------- Synthèse : sujets par thème avec leurs jalons ---------- */
+  .synthese { background: var(--white); border: 1px solid var(--grey-light); padding: 22px 24px 6px; page: synthese; }
+  .sy-theme { margin-bottom: 28px; }
+  .sy-theme .theme-head { margin-bottom: 0; }
+  .sy-theme .theme-desc { margin: 8px 0 4px; }
+  .sy-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .sy-table th {
+    text-align: left; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--grey); padding: 8px 12px; border-bottom: 1px solid var(--grey-mid);
+  }
+  .sy-table td { vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--grey-light); }
+  .sy-table tr { break-inside: avoid; page-break-inside: avoid; }
+  .sy-table td.sujet { width: 42%; border-left: 4px solid var(--accent, var(--da-blue)); }
+  .sy-table .sy-title {
+    background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
+    font: inherit; font-weight: 700; color: var(--da-blue-dark); line-height: 1.35;
+  }
+  .sy-table .sy-title:hover { color: var(--da-blue); text-decoration: underline; text-underline-offset: 2px; }
+  .sy-desc { margin: 4px 0 0; color: var(--grey); font-size: 13px; white-space: pre-wrap; word-wrap: break-word; }
+  .sy-table .jalons { border-top: 0; margin: 0; padding: 0; }
+  .sy-none, .sy-hidden { font-size: 13px; font-style: italic; color: var(--grey-mid); }
+  .sy-hidden { display: block; margin-top: 4px; font-size: 12px; }
+  @media (max-width: 600px) {
+    .sy-table, .sy-table tbody, .sy-table tr, .sy-table td { display: block; width: 100% !important; }
+    .sy-table thead { display: none; }
+    .sy-table td.jal { border-left: 4px solid var(--accent, var(--da-blue)); padding-top: 0; }
+    .sy-table td.sujet { border-bottom: 0; }
+  }
+
   /* ---------- Impression (A4 paysage) ---------- */
   .print-head { display: none; }
   @media print {
@@ -459,6 +488,21 @@
     /* Vue sujets imprimée */
     .card { break-inside: avoid; box-shadow: none !important; }
     .theme-section { break-inside: auto; }
+
+    /* Synthèse imprimée : A4 portrait */
+    @page synthese { size: A4 portrait; margin: 12mm; }
+    .synthese { border: 0; padding: 0; }
+    .sy-theme { margin-bottom: 16px; }
+    .sy-theme .theme-head { break-after: avoid; page-break-after: avoid; padding-bottom: 4px; }
+    .sy-theme .theme-head h2 { font-size: 13px; }
+    .sy-table { font-size: 11px; }
+    .sy-table th { padding: 4px 8px; font-size: 9px; }
+    .sy-table td { padding: 5px 8px; }
+    .sy-table thead { display: table-header-group; }
+    .sy-desc { font-size: 10px; }
+    .sy-table .jalons li { font-size: 10.5px; padding-top: 1px; padding-bottom: 1px; cursor: default; }
+    .sy-table .jalons li::before { top: 6px; }
+    .sy-table .jalons li:not(:last-child)::after { top: 14px; }
   }
 
   /* ---------- Dialogue ---------- */
@@ -533,6 +577,9 @@
       </button>
       <button data-view="planning">
         <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4M7 14h4M10 17h6"/></svg>Planning
+      </button>
+      <button data-view="synthese">
+        <svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Synthèse
       </button>
     </nav>
     <div class="header-actions">
@@ -705,7 +752,7 @@
   // Préférences d'affichage propres au navigateur
   const PREFS_KEY = 'sujetsIAD.prefs';
   const prefs = (() => {
-    const def = { view: 'sujets', zoom: 'normal', showEmpty: false, range: 'all' };
+    const def = { view: 'sujets', zoom: 'normal', showEmpty: false, range: 'all', syDesc: true, syPast: true };
     try { return { ...def, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch (e) { return def; }
   })();
   const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {} };
@@ -766,13 +813,14 @@
     const [y, m, d] = iso.split('-').map(Number);
     return new Date(y, m - 1, d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
   };
-  function renderJalons(s) {
-    const list = sortJalons(s.jalons);
-    if (!list.length) return '';
+  function renderJalons(s, { label = true, hidePast = false } = {}) {
     const today = todayISO();
-    const nextIdx = list.findIndex(j => j.date >= today);
-    return `<div class="jalons-label">Jalons</div><ul class="jalons">${list.map((j, i) => {
-      const cls = j.date < today ? 'past' : (i === nextIdx ? 'next' : '');
+    const all = sortJalons(s.jalons);
+    const nextId = all.find(j => j.date >= today)?.id;
+    const list = hidePast ? all.filter(j => j.date >= today) : all;
+    if (!list.length) return '';
+    return `${label ? '<div class="jalons-label">Jalons</div>' : ''}<ul class="jalons">${list.map(j => {
+      const cls = j.date < today ? 'past' : (j.id === nextId ? 'next' : '');
       return `<li class="${cls}" data-action="edit-jalon" data-sujet="${s.id}" data-id="${j.id}" title="Modifier ce jalon"><time datetime="${j.date}">${fmtDate(j.date)}</time><span>${highlight(j.title)}</span></li>`;
     }).join('')}</ul>`;
   }
@@ -965,6 +1013,79 @@
     else scrollToToday(pl, todayX);
   }
 
+  // ---------- Synthèse : tous les sujets, classés par thème, avec leurs jalons ----------
+  function renderSynthese(content, themes) {
+    const today = todayISO();
+    const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+    const legend = `<div class="legend">
+        <span><i class="past"></i>Passé</span><span><i class="next"></i>Prochain</span><span><i class="fut"></i>À venir</span>
+      </div>`;
+    const toolbar = `
+      <div class="pl-toolbar">
+        <label class="chk"><input type="checkbox" id="syDesc" ${prefs.syDesc ? 'checked' : ''}> Afficher les descriptions</label>
+        <label class="chk"><input type="checkbox" id="syPast" ${prefs.syPast ? 'checked' : ''}> Afficher les jalons passés</label>
+        <button class="btn small" data-action="pl-print" title="Imprimer la synthèse (A4 portrait)">
+          <svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></svg>Imprimer
+        </button>
+        ${legend}
+      </div>`;
+
+    let html = '', nSujets = 0, nJalons = 0;
+    for (const t of themes) {
+      const sujets = state.sujets.filter(s => s.themeId === t.id && matches(s));
+      if (query && !sujets.length) continue;
+      const nj = sujets.reduce((n, s) => n + (s.jalons || []).length, 0);
+      nSujets += sujets.length; nJalons += nj;
+      const rows = sujets.map(s => {
+        const all = s.jalons || [];
+        const hiddenPast = prefs.syPast ? 0 : all.filter(j => j.date < today).length;
+        const jal = renderJalons(s, { label: false, hidePast: !prefs.syPast });
+        return `<tr style="--accent:${t.color}">
+          <td class="sujet">
+            <button class="sy-title" data-action="edit-sujet" data-id="${s.id}" title="Modifier le sujet">${highlight(s.title)}</button>
+            ${prefs.syDesc && s.description ? `<p class="sy-desc">${highlight(s.description)}</p>` : ''}
+          </td>
+          <td class="jal">
+            ${jal || `<span class="sy-none">${all.length ? 'Aucun jalon à venir' : 'Aucun jalon'}</span>`}
+            ${hiddenPast && jal ? `<span class="sy-hidden">+ ${plural(hiddenPast, 'jalon passé')} masqué${hiddenPast > 1 ? 's' : ''}</span>` : ''}
+          </td>
+        </tr>`;
+      }).join('');
+      html += `<section class="sy-theme">
+        <div class="theme-head">
+          <span class="bias" style="background:${t.color}"></span>
+          <h2>${esc(t.name)}</h2>
+          <span class="meta">${plural(sujets.length, 'sujet')} · ${plural(nj, 'jalon')}</span>
+          <button class="icon-btn" data-action="edit-theme" data-id="${t.id}" title="Modifier le thème" aria-label="Modifier le thème">${ICON_EDIT}</button>
+        </div>
+        ${prefs.syDesc && t.description ? `<p class="theme-desc">${esc(t.description)}</p>` : ''}
+        ${sujets.length
+          ? `<table class="sy-table"><thead><tr><th>Sujet</th><th>Jalons</th></tr></thead><tbody>${rows}</tbody></table>`
+          : `<p class="sy-none" style="margin:10px 0 0">Aucun sujet dans ce thème.</p>`}
+      </section>`;
+    }
+
+    if (!html) {
+      content.innerHTML = toolbar + `<div class="empty-state"><h2>Aucun résultat</h2><p>Aucun sujet ne correspond à « ${esc(query)} ».</p></div>`;
+      return;
+    }
+    const filters = [
+      current === ALL ? 'Tous les thèmes' : `Thème : ${state.themes.find(t => t.id === current)?.name || ''}`,
+      query ? `Filtre : « ${query} »` : '',
+      prefs.syPast ? '' : 'Jalons à venir uniquement',
+    ].filter(Boolean).join(' · ');
+    const printHead = `
+      <div class="print-head">
+        <span class="bias"></span>
+        <div class="txt">
+          <h1>Synthèse des sujets IAD</h1>
+          <p>${esc(filters)} · ${plural(nSujets, 'sujet')}, ${plural(nJalons, 'jalon')} · Édité le ${fmtDate(today)}</p>
+        </div>
+        ${legend}
+      </div>`;
+    content.innerHTML = toolbar + `<div class="synthese">${printHead}${html}</div>`;
+  }
+
   // Avant / après impression (bouton « Imprimer » ou Ctrl/Cmd + P)
   let scrollBeforePrint = null;
   window.addEventListener('beforeprint', () => {
@@ -997,7 +1118,8 @@
   function setView(v) {
     prefs.view = v; savePrefs();
     document.querySelectorAll('.main-nav button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
-    $('#search').placeholder = v === 'planning' ? 'Filtrer le planning (sujet ou jalon)…' : 'Rechercher un sujet (titre ou description)…';
+    $('#search').placeholder = v === 'planning' ? 'Filtrer le planning (sujet ou jalon)…'
+      : v === 'synthese' ? 'Filtrer la synthèse (sujet ou jalon)…' : 'Rechercher un sujet (titre ou description)…';
     $('#content').innerHTML = '';
     render();
   }
@@ -1030,6 +1152,7 @@
     }
     const themes = current === ALL ? state.themes : state.themes.filter(t => t.id === current);
     if (prefs.view === 'planning') { renderPlanning(content, themes); return; }
+    if (prefs.view === 'synthese') { renderSynthese(content, themes); return; }
     let html = '', shown = 0;
     for (const t of themes) {
       const sujets = state.sujets.filter(s => s.themeId === t.id && matches(s));
@@ -1257,6 +1380,8 @@
   document.querySelectorAll('.main-nav button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
   document.addEventListener('change', (e) => {
     if (e.target.id === 'plShowEmpty') { prefs.showEmpty = e.target.checked; savePrefs(); render(); }
+    if (e.target.id === 'syDesc') { prefs.syDesc = e.target.checked; savePrefs(); render(); }
+    if (e.target.id === 'syPast') { prefs.syPast = e.target.checked; savePrefs(); render(); }
   });
   $('#btnAddTheme').addEventListener('click', () => openTheme());
   $('#btnAddSujet').addEventListener('click', () => openSujet());
@@ -1426,7 +1551,7 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
   }
 
-  setView(prefs.view === "planning" ? "planning" : "sujets");
+  setView(['planning', 'synthese'].includes(prefs.view) ? prefs.view : 'sujets');
 })();
 </script>
 </body>
