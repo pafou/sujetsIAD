@@ -1,0 +1,1899 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suivi de planning</title>
+<style>
+  /* Charte Dassault Aviation : bleu institutionnel, gris complémentaires, biais à 16,5° */
+  :root {
+    --da-blue: #324B6B;
+    --da-blue-20: #D6DBE1;
+    --da-blue-dark: #263349;
+    --da-sec-1: #0085CC;
+    --da-sec-3: #AED0F1;
+    --bias: 16.5deg;
+    --font: "Dassault Aviation Sans", Arial, "Helvetica Neue", Helvetica, sans-serif;
+
+    --bg: #F4F5F7;
+    --surface: #FFFFFF;
+    --surface-2: #F4F5F7;
+    --line: #E8E9ED;
+    --muted: #A8ADB4;
+    --text: #414B56;
+    --text-2: #616A74;
+    --title: #263349;
+    --accent: #324B6B;
+    --hero: #324B6B;
+    --hero-dark: #263349;
+
+    /* Codes du planning (identiques Gantt / burndown) */
+    --plan: #C3C8CE;
+    --plan-line: #C3C8CE;
+    --reval: #263349;
+    --done: #00805A;
+    --done-bg: #DCF2E9;
+    --run: #0072B0;
+    --run-bg: #DCEEFA;
+    --late: #B84A00;
+    --todo: #616A74;
+    --todo-bg: #E8E9ED;
+    --today: #D7004D;
+    --week-hl: #D6E8F8;
+    --week-band: rgba(0, 133, 204, .06);
+    --weekend: rgba(97, 106, 116, .08);
+    --err: #D7004D;
+    --err-bg: #FCE4EC;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #11161E; --surface: #1A212C; --surface-2: #212A37; --line: #2D3746;
+      --muted: #687384; --text: #D3D9E1; --text-2: #9BA6B5; --title: #EEF2F7; --accent: #8FB3E0;
+      --hero: #1F2D42; --hero-dark: #162132;
+      --plan: #4C5767; --plan-line: #5A6676; --reval: #A9C3E6; --done: #3CCB98; --done-bg: #123A2E;
+      --run: #5BB8F0; --run-bg: #0F3048; --late: #FFA45C; --todo: #A3ADBA; --todo-bg: #2A3442;
+      --today: #FF4D7D; --week-hl: #23384F; --week-band: rgba(91, 184, 240, .07); --weekend: rgba(255, 255, 255, .045);
+      --err: #FF6B93; --err-bg: #3A1824;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #11161E; --surface: #1A212C; --surface-2: #212A37; --line: #2D3746;
+    --muted: #687384; --text: #D3D9E1; --text-2: #9BA6B5; --title: #EEF2F7; --accent: #8FB3E0;
+    --hero: #1F2D42; --hero-dark: #162132;
+    --plan: #4C5767; --plan-line: #5A6676; --reval: #A9C3E6; --done: #3CCB98; --done-bg: #123A2E;
+    --run: #5BB8F0; --run-bg: #0F3048; --late: #FFA45C; --todo: #A3ADBA; --todo-bg: #2A3442;
+    --today: #FF4D7D; --week-hl: #23384F; --week-band: rgba(91, 184, 240, .07); --weekend: rgba(255, 255, 255, .045);
+    --err: #FF6B93; --err-bg: #3A1824;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body {
+    font-family: var(--font); color: var(--text); background: var(--bg);
+    font-size: 15px; line-height: 1.5;
+  }
+
+  /* ---------- En-tête ---------- */
+  header { position: relative; background: var(--surface); border-bottom: 1px solid var(--line); overflow: hidden; }
+  .header-inner {
+    max-width: 1480px; margin: 0 auto; padding: 18px 24px;
+    display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand-mark { width: 14px; height: 44px; background: var(--da-blue); transform: skewX(calc(-1 * var(--bias))); }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.1; }
+  .brand-text .t1 { font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-size: 20px; }
+  .brand-text .t2 { font-weight: 300; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); font-size: 11px; margin-top: 4px; }
+  .header-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  header::after {
+    content: ""; position: absolute; top: 0; right: -40px; width: 180px; height: 6px;
+    background: var(--da-blue); transform: skewX(calc(-1 * var(--bias)));
+  }
+
+  .main-nav { display: flex; gap: 4px; align-self: stretch; margin-left: 24px; }
+  .main-nav button {
+    background: none; border: 0; cursor: pointer; font: inherit;
+    font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--text-2); padding: 0 16px; position: relative;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .main-nav button svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; }
+  .main-nav button:hover, .main-nav button.active { color: var(--accent); }
+  .main-nav button.active::after {
+    content: ""; position: absolute; left: 10px; right: 10px; bottom: -18px; height: 4px;
+    background: var(--accent); transform: skewX(calc(-1 * var(--bias)));
+  }
+  @media (max-width: 760px) {
+    .main-nav { margin-left: 0; order: 3; width: 100%; }
+    .main-nav button { padding: 8px 12px; }
+    .main-nav button.active::after { bottom: -6px; }
+  }
+
+  /* ---------- Bandeau ---------- */
+  .hero { background: var(--hero); color: #fff; position: relative; overflow: hidden; }
+  .hero::before {
+    content: ""; position: absolute; top: 0; bottom: 0; right: 8%; width: 38%;
+    background: var(--hero-dark); transform: skewX(calc(-1 * var(--bias))); transform-origin: bottom;
+  }
+  .hero::after {
+    content: ""; position: absolute; top: 0; bottom: 0; right: calc(8% + 38% + 10px); width: 10px;
+    background: var(--da-sec-1); transform: skewX(calc(-1 * var(--bias))); transform-origin: bottom;
+  }
+  .hero-inner { position: relative; z-index: 1; max-width: 1480px; margin: 0 auto; padding: 32px 24px 28px; }
+  .hero h1 { margin: 0; font-weight: 300; font-size: 32px; letter-spacing: .02em; }
+  .hero h1 strong { font-weight: 700; }
+  .hero p { margin: 6px 0 0; color: var(--da-sec-3); font-size: 14px; }
+  .stats { display: flex; gap: 36px; margin-top: 22px; flex-wrap: wrap; }
+  .stat .n { font-size: 28px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stat .n small { font-size: 16px; font-weight: 300; }
+  .stat .l { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--da-sec-3); margin-top: 6px; }
+  @media (max-width: 600px) {
+    .hero h1 { font-size: 24px; }
+    .stats { gap: 20px; }
+    .stat .n { font-size: 22px; }
+  }
+
+  /* ---------- Boutons ---------- */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    padding: 10px 18px; border: 1px solid var(--da-blue); cursor: pointer;
+    background: var(--da-blue); color: #fff; transition: background .15s, color .15s;
+  }
+  .btn:hover { background: var(--da-blue-dark); border-color: var(--da-blue-dark); }
+  .btn.ghost { background: transparent; color: var(--accent); border-color: var(--accent); }
+  .btn.ghost:hover { background: var(--da-blue); border-color: var(--da-blue); color: #fff; }
+  .btn.small { padding: 6px 12px; font-size: 11px; }
+  .btn svg, .icon-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .icon-btn { background: none; border: 0; cursor: pointer; padding: 6px; color: var(--text-2); display: inline-flex; }
+  .icon-btn.del:hover { color: var(--err); }
+  :is(.btn, .icon-btn, input, .main-nav button, .g-name):focus-visible { outline: 2px solid var(--da-sec-1); outline-offset: 2px; }
+
+  /* ---------- Mise en page ---------- */
+  main { max-width: 1480px; margin: 0 auto; padding: 24px 24px 60px; }
+  @media (max-width: 600px) { main { padding: 16px 12px 48px; } .header-inner { padding: 14px 16px; } .hero-inner { padding: 24px 16px 22px; } }
+  .panel { background: var(--surface); border: 1px solid var(--line); }
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center;
+    background: var(--surface); border: 1px solid var(--line);
+    padding: 12px 16px; font-size: 13px; margin-bottom: 20px;
+  }
+  .toolbar .group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .lbl { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+  .hint { font-size: 12px; color: var(--text-2); }
+  .hint.sim { color: var(--late); font-weight: 700; }
+  .hint.err { color: var(--err); font-weight: 700; }
+  .hint.ok { color: var(--done); font-weight: 700; }
+  input[type=date], input[type=text] {
+    font: inherit; font-size: 14px; padding: 7px 9px; min-width: 0;
+    border: 1px solid var(--muted); background: var(--surface); color: var(--text);
+  }
+  input[aria-invalid=true] { border-color: var(--err); background: var(--err-bg); }
+  .sorter { display: inline-flex; align-items: center; gap: 6px; }
+  .sorter .lbl { margin-right: 2px; }
+  .sorter select {
+    font: inherit; font-size: 12px; font-weight: 700; padding: 6px 8px; min-width: 0;
+    border: 1px solid var(--accent); background: var(--surface); color: var(--accent);
+  }
+  .sorter label.lbl { display: inline-flex; align-items: center; gap: 8px; }
+  .sorter label.lbl select { letter-spacing: normal; text-transform: none; }
+  .sorter select.active { background: var(--da-blue); border-color: var(--da-blue); color: #fff; }
+  .sorter .dir { border: 1px solid var(--accent); color: var(--accent); padding: 5px; }
+  .sorter .dir:disabled { opacity: .35; }
+  .th-sort {
+    background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit;
+    letter-spacing: inherit; text-transform: inherit; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .th-sort::after { content: "↕"; opacity: .35; font-size: 11px; }
+  th[aria-sort=ascending] .th-sort::after { content: "▲"; opacity: 1; font-size: 9px; }
+  th[aria-sort=descending] .th-sort::after { content: "▼"; opacity: 1; font-size: 9px; }
+  .th-sort:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .th-sort:focus-visible, .sorter select:focus-visible { outline: 2px solid var(--da-sec-1); outline-offset: 2px; }
+  .btn.ghost[aria-pressed=true] { background: var(--da-blue); border-color: var(--da-blue); color: #fff; }
+  input:disabled { background: var(--surface-2); color: var(--text-2); border-style: dashed; cursor: not-allowed; }
+
+  .section-head {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid var(--accent);
+  }
+  .section-head .bias { width: 8px; height: 26px; background: var(--accent); transform: skewX(calc(-1 * var(--bias))); }
+  .section-head h2 { white-space: nowrap; margin: 0; flex: 1; font-size: 18px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  @media (max-width: 600px) { .section-head h2 { flex-basis: calc(100% - 30px); } }
+
+  .view[hidden] { display: none; }
+
+  /* ---------- Légende ---------- */
+  .legend { display: flex; gap: 10px 18px; flex-wrap: wrap; color: var(--text-2); font-size: 12px; margin-bottom: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .legend #bdUnit { display: inline; }
+  .lg { display: inline-block; width: 28px; height: 14px; position: relative; }
+  .lg.plan { background: var(--plan); }
+  .lg.reval { border: 1.5px solid var(--reval); }
+  .lg.done::after, .lg.run::after { content: ""; position: absolute; left: 0; right: 0; top: 2px; height: 10px; background: var(--done); }
+  .lg.run::after { background: var(--run); }
+  .lg.today { width: 2px; height: 16px; background: var(--today); }
+  .lg.bar { width: 12px; background: var(--done); }
+
+  /* ---------- Tableau de saisie ---------- */
+  .table-wrap { overflow-x: auto; }
+  table.tasks { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .tasks th {
+    font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--accent); text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  .tasks thead tr:first-child th { border-bottom: 2px solid currentColor; padding-bottom: 4px; }
+  .tasks th.g-plan { color: var(--text-2); }
+  .tasks th.g-reval { color: var(--reval); }
+  .tasks th.g-real { color: var(--done); }
+  .tasks th.g-calc { color: var(--text-2); }
+  .tasks td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .tasks td.num { color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 14px; width: 28px; }
+  .tasks td input[type=text] { width: 100%; min-width: 150px; }
+  .tasks td.actor input[type=text] { min-width: 110px; }
+  .tasks td input[type=date] { width: 118px; padding: 6px 4px; font-size: 13px; }
+  .tasks td.calc { background: var(--surface-2); color: var(--text-2); font-size: 13px; padding-top: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tasks td.act { width: 40px; padding-top: 8px; }
+  /* Ligne de détail : acteur + description */
+  /* Une tâche = une ligne ; le panneau de détails s'ouvre à la demande */
+  .tasks tr.task td { vertical-align: middle; }
+  .tasks tr.task td.num { padding-top: 6px; }
+  .tasks tr.task.open td { border-bottom-color: transparent; }
+  .tasks tr.details td { background: var(--surface-2); padding: 10px 8px 12px; }
+  .tasks tr.details td.num { box-shadow: inset 4px 0 0 var(--tc); padding: 0; }
+  .tasks td.st { white-space: nowrap; }
+  .tasks td.st .flag { padding: 2px 4px; vertical-align: middle; }
+  .tasks td.st .flag.err { color: var(--err); }
+  .tasks td.st .flag.alert { color: var(--late); }
+  .tasks td.act { width: auto; white-space: nowrap; padding-top: 6px; }
+  .icon-btn.more { position: relative; }
+  .icon-btn.more.has::after {
+    content: ""; position: absolute; top: 4px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
+  }
+  .icon-btn.more[aria-expanded=true] { color: var(--accent); }
+  .icon-btn.more[aria-expanded=true] svg { transform: rotate(180deg); }
+  .det .tsel { width: auto; margin-top: 0; font-size: 13px; padding: 6px 8px; }
+  .det .ret { font-size: 13px; color: var(--text-2); padding-top: 7px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .det .ret b { color: var(--title); }
+  .msgs { margin: 8px 0 0; padding-left: 18px; font-size: 12px; }
+  .msgs:empty { display: none; }
+  .msgs li { margin: 3px 0; }
+  .msgs li.err, .msgs li.refused { color: var(--err); }
+  .msgs li.refused { font-weight: 700; }
+  .msgs li.alert { color: var(--late); }
+  .msgs li .btn { margin-left: 8px; padding: 2px 8px; font-size: 10px; vertical-align: middle; border-color: var(--late); color: var(--late); }
+  .msgs li .btn:hover { background: var(--late); color: #fff; }
+  .det { display: flex; gap: 10px; align-items: flex-start; }
+  .det label { display: flex; align-items: flex-start; gap: 8px; }
+  .det label > span:first-child {
+    font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--text-2); padding-top: 9px; white-space: nowrap;
+  }
+  .det .grow { flex: 1; min-width: 0; }
+  .tasks .det input[type=text] { width: 190px; min-width: 0; font-size: 13px; padding: 6px 8px; }
+  .det textarea {
+    font: inherit; font-size: 13px; padding: 6px 8px; width: 100%; min-height: 32px; resize: vertical;
+    border: 1px solid var(--muted); background: var(--surface); color: var(--text); line-height: 1.4; overflow: hidden;
+  }
+  .det textarea:focus-visible { outline: 2px solid var(--da-sec-1); outline-offset: 2px; }
+  .tasks tr.errors td { padding: 0 6px 8px; font-size: 12px; border-bottom: 1px solid var(--line); }
+  .tasks tr.errors li { margin: 3px 0; }
+  .tasks tr.errors li.err { color: var(--err); }
+  .tasks tr.errors li.refused { color: var(--err); font-weight: 700; }
+  .tasks tr.errors li.alert { color: var(--late); }
+  .tasks tr.errors li .btn { margin-left: 8px; padding: 2px 8px; font-size: 10px; vertical-align: middle; border-color: var(--late); color: var(--late); }
+  .tasks tr.errors li .btn:hover { background: var(--late); color: #fff; }
+  input.alerted { border-color: var(--late); box-shadow: inset 0 0 0 1px var(--late); }
+  /* Couleur de cadre des dates = code couleur du Gantt (gris prévu, bleu réévalué, vert réel) */
+  .tasks input[data-f=ps], .tasks input[data-f=pe] { border-color: var(--plan); color: var(--text-2); }
+  .tasks input[data-f=rs], .tasks input[data-f=re] { border-color: var(--reval); color: var(--reval); }
+  .tasks input[data-f=as], .tasks input[data-f=ae] { border-color: var(--done); color: var(--done); }
+  .tasks input[data-f].alerted { border-color: var(--late); }
+  .tasks input[data-f][aria-invalid=true] { border-color: var(--err); }
+  .icon-btn.lock { color: var(--muted); }
+  .icon-btn.lock.open { color: var(--late); }
+  .hist { margin-top: 6px; font-size: 12px; color: var(--text-2); }
+  .hist summary { cursor: pointer; font-weight: 700; color: var(--accent); width: max-content; }
+  .hist ul { margin: 4px 0 0; padding-left: 18px; }
+  .hist time { font-variant-numeric: tabular-nums; }
+  .tasks tr.errors[hidden] { display: none; }
+  .tasks tr.errors ul { margin: 0; padding-left: 34px; }
+  .add-row { display: flex; justify-content: flex-start; padding: 14px 6px 4px; }
+
+  .badge {
+    display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+    min-width: 92px; padding: 3px 10px; line-height: 1.2; font-size: 12px; font-weight: 700;
+    border-left: 4px solid currentColor; text-align: center;
+  }
+  .badge .e { font-weight: 400; font-size: 11px; font-variant-numeric: tabular-nums; }
+  .badge.done { background: var(--done-bg); color: var(--done); }
+  .badge.done.late { color: var(--late); }
+  .badge.run { background: var(--run-bg); color: var(--run); }
+  .badge.todo { background: var(--todo-bg); color: var(--todo); }
+  .tasks .badge { flex-direction: row; gap: 6px; min-width: 0; }
+
+  /* Saisie sur mobile : chaque tâche devient une fiche */
+  @media (max-width: 1000px) {
+    .tasks thead { display: none; }
+    .tasks, .tasks tbody { display: block; }
+    .tasks tr.task {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px;
+      padding: 14px 12px 8px; position: relative; border-left: 4px solid var(--tc);
+    }
+    .tasks tr.task { border-bottom: 1px solid var(--line); }
+    .tasks tr.task.open { border-bottom: 0; }
+    .tasks tr.details { display: block; padding: 10px 12px 14px; border-left: 4px solid var(--tc); border-bottom: 1px solid var(--line); background: var(--surface-2); }
+    .tasks tr.task td.st, .tasks tr.task td.actor { white-space: normal; }
+    .tasks tr.task td.act { position: absolute; top: 10px; right: 6px; flex-direction: row; }
+    .tasks tr.details td { display: block; border: 0; padding: 0; }
+    .tasks tr.details td.num { display: none; }
+    .det { flex-direction: column; gap: 8px; }
+    .det label { flex-direction: column; gap: 3px; width: 100%; }
+    .det label > span:first-child { padding-top: 0; }
+    .tasks .det input[type=text] { width: 100%; }
+    .tasks tr.task td { display: flex; flex-direction: column; gap: 3px; border: 0; padding: 0; background: none; }
+    .tasks tr.task td::before {
+      content: attr(data-label); font-size: 10px; font-weight: 700; letter-spacing: .08em;
+      text-transform: uppercase; color: var(--text-2);
+    }
+    .tasks tr.task td.num { display: none; }
+    .tasks tr.task td.name { grid-column: 1 / -1; padding-right: 40px; }
+    .tasks tr.task td.act { position: absolute; top: 10px; right: 6px; width: auto; }
+    .tasks tr.task td.act::before { content: none; }
+    .tasks td input[type=date], .tasks td input[type=text] { width: 100%; min-width: 0; }
+    .tasks tr.task td.calc { padding: 0; white-space: normal; }
+    .tasks tr.errors { display: block; padding: 0 12px 12px; border-bottom: 1px solid var(--line); }
+    .tasks tr.errors td { display: block; border: 0; padding: 0; }
+    .tasks tr.errors ul { padding-left: 18px; }
+  }
+
+  /* ---------- Gantt ---------- */
+  .gantt {
+    --lw: 240px; --bw: 120px; --pxd: 3.5px; --rh: 44px;
+    background: var(--surface); border: 1px solid var(--line); overflow-x: auto;
+  }
+  .g-row {
+    display: grid;
+    grid-template-columns: var(--lw) minmax(calc(var(--days) * var(--pxd)), 1fr) var(--bw);
+    border-bottom: 1px solid var(--line); min-width: min-content;
+  }
+  .g-row:last-child { border-bottom: 0; }
+  .g-label, .g-stat {
+    position: sticky; z-index: 3; background: var(--surface);
+    display: flex; align-items: center; min-height: var(--rh);
+  }
+  .g-label { left: 0; border-right: 1px solid var(--line); padding: 4px 10px 4px 14px; }
+  .g-stat { right: 0; border-left: 1px solid var(--line); justify-content: center; padding: 4px 8px; }
+  .g-name {
+    background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer;
+    color: var(--title); font-weight: 700; font-size: 14px; line-height: 1.25;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .g-name:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .g-name .warn { color: var(--err); }
+  .g-name .warn.alert { color: var(--late); }
+  .g-head .g-label, .g-head .g-stat { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); min-height: 48px; }
+
+  .g-axis { display: flex; flex-direction: column; position: relative; }
+  .g-scale { display: flex; flex: 1 1 auto; min-height: 0; }
+  .g-scale.sub { border-top: 1px solid var(--line); }
+  .g-sub {
+    flex: 1 1 0; min-width: 0; border-left: 1px solid var(--line); text-align: center; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: center; line-height: 1.1; padding: 2px 0;
+  }
+  .g-sub b { font-size: 11px; color: var(--title); }
+  .g-sub span { font-size: 9px; color: var(--text-2); }
+  .g-sub.we { background: var(--weekend); }
+  .g-sub.cur { background: var(--week-hl); }
+  .g-sub.cur b { color: var(--accent); }
+  /* Échelles : mois, semaine, jour */
+  .gantt.z-week { --pxd: 13px; }
+  .gantt.z-day { --pxd: 30px; }
+  .gantt.z-week .g-track {
+    background-image: linear-gradient(to right, var(--line) 1px, transparent 1px);
+    background-size: calc(100% / var(--weeks)) 100%;
+  }
+  .gantt.z-day .g-track {
+    background-image: linear-gradient(to right, var(--line) 1px, transparent 1px),
+      linear-gradient(to right, transparent 71.4286%, var(--weekend) 71.4286%);
+    background-size: calc(100% / var(--days)) 100%, calc(100% / var(--weeks)) 100%;
+  }
+  .gantt:not(.z-month) .g-mline { background: var(--muted); }
+  /* Semaine / jour : le nom du mois reste visible pendant le défilement horizontal */
+  .gantt:not(.z-month) .g-month { justify-content: flex-start; overflow: visible; }
+  .gantt:not(.z-month) .g-month b { position: sticky; left: calc(var(--lw) + 8px); }
+  .seg { display: inline-flex; border: 1px solid var(--accent); }
+  .seg button {
+    background: var(--surface); color: var(--accent); border: 0; cursor: pointer;
+    font: inherit; font-size: 12px; font-weight: 700; padding: 6px 12px;
+  }
+  .seg button + button { border-left: 1px solid var(--accent); }
+  .seg button[aria-pressed=true] { background: var(--da-blue); color: #fff; }
+  .seg button:focus-visible { outline: 2px solid var(--da-sec-1); outline-offset: 2px; }
+  .g-month {
+    flex: 1 1 0; min-width: 0; border-left: 1px solid var(--line); padding: 4px 6px;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .g-month b { font-size: 12px; color: var(--title); text-transform: capitalize; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .g-month .short { display: none; }
+  .g-month.cur { background: var(--week-hl); }
+  .g-month.cur b { color: var(--accent); }
+  .g-mline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+  .g-track {
+    position: relative; min-height: var(--rh);
+  }
+  .g-bar { position: absolute; }
+  .g-bar.plan { top: 10px; bottom: 10px; background: var(--plan); }
+  /* Réévalué : cadre bleu marine fin, sans fond */
+  .g-bar.reval { top: 10px; bottom: 10px; border: 1.5px solid var(--reval); }
+  /* Réel : 70 % de la hauteur de la barre de tâche (hauteur de ligne − 2 × 10 px), centré */
+  .g-bar.real { --bh: calc(var(--rh) - 20px); top: calc(50% - var(--bh) * .35); height: calc(var(--bh) * .7); background: var(--done); }
+  .g-bar.real.run { background: var(--run); }
+  .g-today { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--today); z-index: 2; pointer-events: none; }
+  .g-empty { padding: 40px 20px; text-align: center; color: var(--text-2); }
+
+  @media (max-width: 600px) {
+    .gantt { --lw: 108px; --bw: 78px; --pxd: 3.6px; --rh: 46px; }
+    .gantt.z-week { --pxd: 10px; }
+    .gantt.z-day { --pxd: 26px; }
+    .g-label { padding: 4px 6px 4px 8px; }
+    .g-name { font-size: 12px; }
+    .g-month .full { display: none; }
+    .g-month .short { display: inline; font-size: 10px; }
+    .g-month { padding: 4px 2px; }
+    .g-stat { padding: 4px 4px; }
+    .g-stat .badge { min-width: 0; width: 100%; padding: 3px 4px; font-size: 10px; border-left-width: 3px; }
+    .badge .full { display: none; }
+  }
+  @media (min-width: 601px) { .badge .abbr { display: none; } }
+
+  /* ---------- Burndown ---------- */
+  .chart { padding: 16px 12px 8px; }
+  .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart text { font-family: var(--font); }
+  .chart .ax { fill: var(--text-2); font-size: 11px; text-transform: capitalize; }
+  .chart .ax.cur { fill: var(--accent); font-weight: 700; }
+  .chart .grid { stroke: var(--line); }
+  .chart .base { stroke: var(--muted); }
+  .chart .bar { fill: var(--done); }
+  .chart .bar.cur { fill: var(--done); stroke: var(--title); stroke-width: 1.5; }
+  .chart .val { fill: var(--done); font-size: 11px; font-weight: 700; }
+  .chart .s-plan { fill: none; stroke: var(--plan-line); stroke-width: 3; }
+  .chart .s-plan { stroke-width: 5; }
+  .chart .s-reval { fill: none; stroke: var(--reval); stroke-width: 2; }
+  .chart .today { stroke: var(--today); stroke-width: 2; }
+  .chart .today-l { fill: var(--today); font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .chart .hot { fill: transparent; }
+  .chart .hot:hover { fill: var(--week-band); }
+  .chart .ytitle { fill: var(--text-2); font-size: 11px; }
+  .chart .mlab { fill: var(--accent); font-size: 12px; font-weight: 700; text-transform: capitalize; }
+  .chart .mgrid { stroke: var(--muted); stroke-dasharray: 3 3; }
+
+  .readout { font-size: 13px; color: var(--text-2); padding: 0 16px 14px; min-height: 2.4em; }
+  .readout b { color: var(--title); }
+
+  /* ---------- Thèmes ---------- */
+  .swatch {
+    width: 10px; height: 22px; flex: none; padding: 0; border: 0; cursor: pointer;
+    background: var(--tc, var(--accent)); transform: skewX(calc(-1 * var(--bias)));
+  }
+  span.swatch { cursor: default; }
+  .tasks tr.theme td { background: var(--surface-2); border-bottom: 2px solid var(--tc); padding: 10px 8px; }
+  .tasks tr.theme:not(:first-child) td { border-top: 12px solid var(--surface); }
+  .theme-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .theme-bar .tname {
+    font: inherit; font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--title); background: transparent; border: 1px solid transparent; padding: 5px 8px;
+    width: min(340px, 100%); min-width: 0;
+  }
+  .theme-bar input.tname:hover, .theme-bar input.tname:focus { border-color: var(--muted); background: var(--surface); }
+  .tasks tr.theme input.tname { width: auto; flex: 0 1 340px; min-width: 120px; }
+  @media (max-width: 1000px) { .tasks tr.theme input.tname { flex: 1 1 160px; } }
+  .theme-bar .meta { font-size: 12px; color: var(--text-2); }
+  .theme-bar .tools { margin-left: auto; display: flex; gap: 2px; align-items: center; }
+  .icon-btn:disabled { opacity: .3; cursor: default; }
+  .tasks tr.task td.num { box-shadow: inset 4px 0 0 var(--tc); padding-left: 10px; }
+  .tasks select.tsel {
+    font: inherit; font-size: 12px; color: var(--text-2); background: var(--surface);
+    border: 1px solid var(--line); padding: 3px 6px; min-width: 0; display: block; width: 100%; margin-top: 4px;
+  }
+  .tasks tr.empty td { color: var(--muted); font-style: italic; font-size: 13px; padding: 10px 14px 14px 40px; }
+  @media (max-width: 1000px) {
+    .tasks tr.theme, .tasks tr.empty { display: block; }
+    .tasks tr.theme td, .tasks tr.empty td { display: block; }
+    .tasks tr.empty td { padding-left: 14px; }
+  }
+
+  .g-row.g-theme .g-label, .g-row.g-theme .g-stat { background: var(--surface-2); }
+  .g-row.g-theme .g-track { background-color: var(--surface-2); }
+  .g-row.g-theme { border-bottom-color: var(--muted); }
+  .g-tbtn {
+    display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; padding: 0;
+    font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--title); text-align: left; cursor: pointer;
+  }
+  .g-tbtn .chev { width: 14px; height: 14px; flex: none; stroke: currentColor; fill: none; stroke-width: 2.5; transition: transform .15s; }
+  .g-theme.collapsed .chev { transform: rotate(-90deg); }
+  .g-tbtn .tn { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .g-tbtn:focus-visible { outline: 2px solid var(--da-sec-1); outline-offset: 2px; }
+  .g-sum { position: absolute; top: calc(50% - 4px); height: 8px; background: var(--tc); }
+  .g-sum.done { opacity: .45; }
+  .g-row.g-task .g-label { box-shadow: inset 4px 0 0 var(--tc); }
+  .g-tstat { font-size: 11px; color: var(--text-2); text-align: center; line-height: 1.2; }
+  .g-tstat b { color: var(--title); font-size: 13px; }
+  @media (max-width: 600px) { .g-tbtn { font-size: 10px; letter-spacing: .04em; gap: 5px; } .g-tstat { font-size: 9px; } }
+
+  .g-row.g-task:hover .g-label, .g-row.g-task:hover .g-stat, .g-row.g-task.hl .g-label, .g-row.g-task.hl .g-stat,
+  .g-row.g-task:hover .g-track, .g-row.g-task.hl .g-track { background-color: var(--surface-2); }
+  .g-tip {
+    position: fixed; z-index: 40; width: max-content; max-width: min(360px, calc(100vw - 24px));
+    background: var(--surface); color: var(--text); border: 1px solid var(--line); border-left: 4px solid var(--tc, var(--accent));
+    box-shadow: 0 10px 28px rgba(17, 22, 30, .22); padding: 12px 14px; font-size: 13px; line-height: 1.4;
+    pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity .12s, transform .12s;
+  }
+  .g-tip.show { opacity: 1; transform: none; }
+  .g-tip .tt { font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-2); }
+  .g-tip h4 { margin: 2px 0 0; font-size: 15px; color: var(--title); }
+  .g-tip .actor { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-weight: 700; color: var(--accent); }
+  .g-tip .actor svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; flex: none; }
+  .g-tip .actor.none, .g-tip .desc.none { color: var(--muted); font-weight: 400; font-style: italic; }
+  .g-tip .desc { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .g-tip dl {
+    display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 10px 0 0; padding-top: 8px;
+    border-top: 1px solid var(--line); font-size: 12px;
+  }
+  .g-tip dt { color: var(--text-2); }
+  .g-tip dd { margin: 0; font-variant-numeric: tabular-nums; color: var(--title); }
+  .g-tip .tip-al { margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; }
+  .g-tip .tip-al li { margin-top: 3px; }
+  .g-tip .tip-al li.err { color: var(--err); }
+  .g-tip .tip-al li.alert { color: var(--late); }
+  .g-tip .hist-note { margin: 8px 0 0; font-size: 11px; color: var(--text-2); }
+  .g-tip .badge { margin-top: 10px; flex-direction: row; gap: 6px; min-width: 0; }
+
+  /* ---------- Toast ---------- */
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
+    background: var(--da-blue-dark); color: #fff; padding: 12px 20px; font-size: 14px;
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50;
+    border-left: 4px solid var(--da-sec-1); max-width: calc(100vw - 32px);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"></div>
+      <div class="brand-text">
+        <span class="t1">Planning</span>
+        <span class="t2">Prévu · réévalué · réel</span>
+      </div>
+    </div>
+    <nav class="main-nav" aria-label="Menu principal">
+      <button data-view="taches">
+        <svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Tâches
+      </button>
+      <button data-view="gantt">
+        <svg viewBox="0 0 24 24"><path d="M3 4v16h18"/><path d="M7 8h7M10 12h8M8 16h5"/></svg>Gantt
+      </button>
+      <button data-view="burndown">
+        <svg viewBox="0 0 24 24"><path d="M3 4v16h18"/><path d="M7 7h3v4h4v4h4v3"/></svg>Burndown
+      </button>
+    </nav>
+    <div class="header-actions">
+      <button class="btn ghost small" id="btnImport" title="Importer un fichier JSON">
+        <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Importer
+      </button>
+      <button class="btn ghost small" id="btnExport" title="Exporter en JSON">
+        <svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 21h16"/></svg>Exporter
+      </button>
+      <input type="file" id="fileInput" accept="application/json,.json" hidden>
+    </div>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-inner">
+    <h1 id="heroTitle"></h1>
+    <p id="heroSub"></p>
+    <div class="stats" id="stats"></div>
+  </div>
+</section>
+
+<main>
+  <div class="toolbar" aria-label="Paramètres du projet">
+    <div class="group">
+      <label class="lbl" for="pStart">Début du projet</label>
+      <input type="date" id="pStart">
+      <span class="hint" id="pStartHint"></span>
+    </div>
+    <div class="group">
+      <label class="lbl" for="pToday">Date du jour</label>
+      <input type="date" id="pToday">
+      <button class="btn ghost small" id="btnToday" type="button">Aujourd'hui</button>
+      <span class="hint" id="pTodayHint"></span>
+    </div>
+    <div class="group">
+      <span class="lbl">Mise à jour du planning</span>
+      <span class="hint" id="updatedHint"></span>
+    </div>
+  </div>
+
+  <!-- Vue Tâches -->
+  <section class="view" id="view-taches" aria-labelledby="h-taches">
+    <div class="section-head"><span class="bias"></span><h2 id="h-taches">Saisie des tâches</h2>
+      <div class="sorter"><label class="lbl">Acteur <select data-actor-filter aria-label="Filtrer par acteur"></select></label></div>
+            <div class="sorter"><span class="lbl">Trier</span>
+        <select data-sort-key aria-label="Trier les tâches par">
+          <option value="manual">Ordre de saisie</option>
+          <option value="ps">Début prévu</option>
+          <option value="pe">Fin prévue</option>
+          <option value="startR">Début réévalué</option>
+          <option value="endR">Fin réévaluée</option>
+          <option value="as">Début réel</option>
+          <option value="ae">Fin réelle</option>
+        </select>
+        <button class="icon-btn dir" data-sort-dir type="button"></button></div>
+      <button class="btn ghost small" data-group-toggle type="button" aria-pressed="true"></button>
+      <button class="btn ghost small" data-hide-done type="button" aria-pressed="false"></button>
+      <button class="btn small" id="btnValidate" type="button" hidden></button>
+      <button class="btn ghost small" id="btnAddTheme" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Ajouter un thème</button>
+      <button class="btn small" id="btnAdd" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Ajouter une tâche</button>
+    </div>
+    <div class="panel table-wrap">
+      <table class="tasks">
+        <thead>
+          <tr>
+            <th colspan="3"></th>
+            <th colspan="2" class="g-plan">Prévu initial</th>
+            <th colspan="2" class="g-reval">Prévu réévalué</th>
+            <th colspan="2" class="g-real">Réel</th>
+            <th class="g-calc">Calculé</th>
+            <th></th>
+          </tr>
+          <tr>
+            <th>#</th><th>Tâche</th><th>Acteur</th>
+            <th data-col="ps"><button class="th-sort" data-sort="ps" type="button">Début *</button></th><th data-col="pe"><button class="th-sort" data-sort="pe" type="button">Fin *</button></th>
+            <th data-col="startR"><button class="th-sort" data-sort="startR" type="button">Début</button></th><th data-col="endR"><button class="th-sort" data-sort="endR" type="button">Fin</button></th>
+            <th data-col="as"><button class="th-sort" data-sort="as" type="button">Début</button></th><th data-col="ae"><button class="th-sort" data-sort="ae" type="button">Fin</button></th>
+            <th>Statut · écart</th>
+            <th><span class="sr" hidden>Actions</span></th>
+          </tr>
+        </thead>
+        <tbody id="taskBody"></tbody>
+      </table>
+      <div class="add-row"><button class="btn ghost small" id="btnAddTheme2" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Ajouter un thème</button></div>
+    </div>
+  </section>
+
+  <!-- Vue Gantt -->
+  <section class="view" id="view-gantt" aria-labelledby="h-gantt" hidden>
+    <div class="section-head"><span class="bias"></span><h2 id="h-gantt">Diagramme de Gantt</h2>
+      <div class="sorter"><span class="lbl">Vue</span><div class="seg" role="group" aria-label="Échelle du planning"><button type="button" data-zoom="month" title="Graduée au mois : tout le projet sur la largeur">Mois</button><button type="button" data-zoom="week" title="Graduée à la semaine">Semaine</button><button type="button" data-zoom="day" title="Graduée à la journée">Jour</button></div></div>
+      <div class="sorter"><label class="lbl">Acteur <select data-actor-filter aria-label="Filtrer par acteur"></select></label></div>
+            <div class="sorter"><span class="lbl">Trier</span>
+        <select data-sort-key aria-label="Trier les tâches par">
+          <option value="manual">Ordre de saisie</option>
+          <option value="ps">Début prévu</option>
+          <option value="pe">Fin prévue</option>
+          <option value="startR">Début réévalué</option>
+          <option value="endR">Fin réévaluée</option>
+          <option value="as">Début réel</option>
+          <option value="ae">Fin réelle</option>
+        </select>
+        <button class="icon-btn dir" data-sort-dir type="button"></button></div>
+      <button class="btn ghost small" data-group-toggle type="button" aria-pressed="true"></button>
+      <button class="btn ghost small" data-hide-done type="button" aria-pressed="false"></button></div>
+    <div class="legend">
+      <span><i class="lg plan"></i>Prévu initial</span>
+      <span><i class="lg reval"></i>Prévu réévalué</span>
+      <span><i class="lg done"></i>Réel — terminé</span>
+      <span><i class="lg run"></i>Réel — en cours</span>
+      <span><i class="lg today"></i>Aujourd'hui</span>
+    </div>
+    <div class="gantt" id="gantt"></div>
+  </section>
+
+  <!-- Vue Burndown -->
+  <section class="view" id="view-burndown" aria-labelledby="h-burn" hidden>
+    <div class="section-head"><span class="bias"></span><h2 id="h-burn">Burndown des actions</h2>
+      <div class="sorter"><span class="lbl">Vue</span><div class="seg" role="group" aria-label="Échelle du burndown"><button type="button" data-zoom="month" title="Une valeur par fin de mois">Mois</button><button type="button" data-zoom="week" title="Une valeur par fin de semaine">Semaine</button><button type="button" data-zoom="day" title="Une valeur par jour">Jour</button></div></div></div>
+    <div class="legend">
+      <span><i class="lg bar"></i>Réel (restantes en fin de <span id="bdUnit">période</span>)</span>
+      <span><svg width="28" height="10" aria-hidden="true"><path d="M0 5h28" stroke="var(--plan-line)" stroke-width="5"/></svg>Prévu initial</span>
+      <span><svg width="28" height="10" aria-hidden="true"><path d="M0 5h28" stroke="var(--reval)" stroke-width="2"/></svg>Prévu réévalué</span>
+      <span><i class="lg today"></i>Aujourd'hui</span>
+    </div>
+    <div class="panel">
+      <div class="chart" id="chart"></div>
+      <div class="readout" id="readout" aria-live="polite"></div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  const STORAGE_KEY = 'planIAD.v2';   // v2 : jeu de données initial « mariage »
+  const PREFS_KEY = 'planIAD.prefs';
+  const DAY = 864e5;
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+  // ---------- Dates (jours entiers UTC, sans effet d'heure d'été) ----------
+  const toDay = (s) => {
+    if (!s) return null;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY) : null;
+  };
+  const fmtDT = (s) => { const d = new Date(s); return isNaN(d) ? s : d.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }); };
+  const ICON_LOCK = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+  const ICON_UNLOCK = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>';
+  const ICON_MORE = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+  const ICON_GROUP = '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6"/><rect x="3" y="14" width="18" height="6"/></svg>';
+  const toISO = (n) => new Date(n * DAY).toISOString().slice(0, 10);
+  const fmt = (n, long) => new Date(n * DAY).toLocaleDateString('fr-FR', long
+    ? { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }
+    : { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
+  // Numéro de semaine ISO 8601 (semaine de l'année, du lundi au dimanche ; la semaine 1 contient le premier jeudi)
+  const isoWeek = (n) => {
+    const thu = monday(n) + 3;
+    const y = new Date(thu * DAY).getUTCFullYear();
+    return 1 + Math.floor((thu - Math.round(Date.UTC(y, 0, 1) / DAY)) / 7);
+  };
+  const monday = (n) => n - ((new Date(n * DAY).getUTCDay() + 6) % 7);
+  const sysToday = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); };
+  const fmtGap = (g) => g == null ? '—' : g === 0 ? 'à l’heure' : (g > 0 ? '+' : '−') + Math.abs(g) + ' j';
+
+  // ---------- État ----------
+  const FIELDS = ['ps', 'pe', 'rs', 're', 'as', 'ae'];
+  const COLORS = ['#324B6B', '#0085CC', '#00A078', '#724896', '#EBAB00', '#FD5000', '#D7004D', '#006B73', '#65A6E4', '#616A74'];
+  const NONE = '__none__';
+  let state = load();
+  const prefs = (() => {
+    const def = { view: 'gantt', collapsed: [], sort: { key: 'manual', dir: 1 }, groupByTheme: true, author: '', actor: '', zoom: 'week' };
+    try { return { ...def, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; }
+    catch (e) { return def; }
+  })();
+  const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {} };
+
+  /*
+   * Jeu d'exemple : organisation d'un mariage (5 thèmes, 32 tâches, 8 acteurs).
+   * Les dates sont relatives à aujourd'hui : S1 a commencé il y a 12 semaines, le mariage a lieu en S31 (un samedi).
+   * Toutes les dates respectent les règles bloquantes ; l'exemple montre des tâches terminées (en avance, à l'heure,
+   * en retard), en cours, à venir, deux « démarrage en retard », deux « à replanifier » et une modification tracée.
+   */
+  function sample() {
+    const s = monday(sysToday()) - 84;
+    const d = (o) => o == null ? '' : toISO(s + o);
+    const th = (name, color) => ({ id: uid(), name, color });
+    const T = [
+      th('Lieu et réception', '#324B6B'),
+      th('Cérémonies et administratif', '#0085CC'),
+      th('Invités et communication', '#00A078'),
+      th('Tenues et beauté', '#724896'),
+      th('Prestataires et animation', '#EBAB00'),
+    ];
+    // t(thème, nom, acteur, description, début prévu, fin prévue, début réév., fin réév., début réel, fin réelle)
+    const t = (k, name, actor, desc, ps, pe, rs, re, as, ae) => ({ id: uid(), themeId: T[k].id, name, actor, desc,
+      ps: d(ps), pe: d(pe), rs: d(rs), re: d(re), as: d(as), ae: d(ae), frozen: true, history: [] });
+    const at = (o, h) => toISO(s + o) + `T${h}:00`;
+    const W = 215; // samedi du mariage
+    const data = {
+      start: toISO(s), today: '',
+      updatedAt: new Date().toISOString(),
+      validated: { at: at(4, '18:00'), by: 'Camille' },
+      themes: T,
+      tasks: [
+        // Lieu et réception
+        t(0, 'Définir le budget global', 'Camille', 'Enveloppe globale et répartition par poste (réception, tenues, prestataires).', 0, 6, null, null, 0, 5),
+        t(0, 'Visiter les salles de réception', 'Julien', 'Six domaines visités dans un rayon de 50 km, capacité 120 personnes.', 7, 27, null, null, 8, 33),
+        t(0, 'Réserver la salle et verser l’acompte', 'Camille', 'Contrat signé, acompte de 30 % versé.', 28, 34, null, null, 34, 38),
+        t(0, 'Choisir le traiteur', 'Hélène', 'Trois dégustations ; devis comparés sur la base de 110 couverts.', 35, 62, 42, 69, 44, 70),
+        t(0, 'Valider le menu et le vin d’honneur', 'Hélène', 'Menu définitif, options végétariennes et allergies à transmettre.', 63, 83, null, 97, 71, null),
+        t(0, 'Décoration de la salle', 'Nadia', 'Thème champêtre : centres de table, guirlandes lumineuses, signalétique.', 140, 203, 147, null, null, null),
+        t(0, 'Plan de table', 'Sophie', 'À finaliser après le retour de toutes les réponses.', 168, 189, null, null, null, null),
+        // Cérémonies et administratif
+        t(1, 'Constituer le dossier de mariage en mairie', 'Julien', 'Actes de naissance, justificatifs de domicile, pièces des témoins.', 14, 41, null, null, 15, 40),
+        t(1, 'Choisir les alliances', 'Camille', 'Gravure à commander chez le bijoutier.', 42, 69, null, 76, 50, null),
+        t(1, 'Préparer la cérémonie laïque', 'Marc', 'Déroulé, textes des proches, musique d’entrée et de sortie.', 56, 111, null, null, 60, null),
+        t(1, 'Réserver les chambres pour les invités', 'Antoine', 'Bloc de 25 chambres à négocier avec deux hôtels proches.', 70, 83, null, null, null, null),
+        t(1, 'Publication des bans', 'Julien', 'Affichage en mairie au moins dix jours avant le mariage.', 168, 178, null, null, null, null),
+        // Invités et communication
+        t(2, 'Établir la liste des invités', 'Camille', 'Liste commune des deux familles, 110 personnes.', 0, 20, null, null, 2, 20),
+        t(2, 'Envoyer les save-the-date', 'Sophie', 'Envoi par e-mail et par courrier pour les grands-parents.', 21, 27, null, null, 22, 30),
+        t(2, 'Créer le site du mariage', 'Paul', 'Programme, accès, hébergements et formulaire de réponse.', 28, 55, null, null, 35, 54),
+        t(2, 'Faire imprimer et envoyer les faire-part', 'Sophie', 'Impression chez l’imprimeur local, envoi postal.', 77, 97, null, null, 79, null),
+        t(2, 'Suivre les réponses des invités', 'Paul', 'Relances ciblées, régimes alimentaires, enfants.', 98, 161, null, null, null, null),
+        t(2, 'Organiser le transport des invités', 'Antoine', 'Navette entre la mairie, la salle et les hôtels.', 120, 175, 126, 182, null, null),
+        // Tenues et beauté
+        t(3, 'Choisir la robe de mariée', 'Camille', 'Commande passée, premier essayage prévu.', 14, 48, null, null, 16, 45),
+        t(3, 'Choisir le costume du marié', 'Julien', 'Costume sur mesure, délai de fabrication de six semaines.', 42, 69, null, null, 49, 76),
+        t(3, 'Tenues des témoins', 'Marc', 'Harmoniser les couleurs avec la décoration.', 63, 90, 75, 100, null, null),
+        t(3, 'Essayages et retouches', 'Camille', 'Trois rendez-vous chez la couturière.', 112, 182, null, null, null, null),
+        t(3, 'Essais coiffure et maquillage', 'Nadia', 'Essai complet un mois avant le mariage.', 140, 161, null, null, null, null),
+        // Prestataires et animation
+        t(4, 'Réserver le photographe', 'Paul', 'Reportage de la cérémonie à la soirée, album inclus.', 21, 41, null, null, 21, 35),
+        t(4, 'Réserver le DJ', 'Marc', 'Soirée jusqu’à 4 h, matériel son et lumière fourni.', 28, 55, null, null, 40, 62),
+        t(4, 'Choisir le fleuriste', 'Nadia', 'Bouquet, boutonnières et arche de cérémonie.', 56, 76, null, null, 60, 74),
+        t(4, 'Réserver la voiture des mariés', 'Antoine', 'Voiture ancienne avec chauffeur, de la mairie à la salle.', 70, 90, null, 80, 72, null),
+        t(4, 'Préparer la playlist et les animations', 'Marc', 'Ouverture du bal, jeux, discours des témoins.', 84, 175, null, null, 84, null),
+        t(4, 'Commander la pièce montée', 'Hélène', 'Dégustation chez le pâtissier, 110 parts.', 98, 140, null, null, null, null),
+        t(4, 'Réserver le vidéaste', 'Paul', 'Film court de la journée, drone si la météo le permet.', 105, 126, null, null, null, null),
+        t(4, 'Coordination le jour J', 'Sophie', 'Point d’accueil des prestataires et déroulé minute par minute.', W, W, null, null, null, null),
+        t(4, 'Brunch du lendemain', 'Hélène', 'Brunch au domaine pour les proches.', W + 1, W + 1, null, null, null, null),
+      ],
+    };
+    // Modification tracée du prévu initial après validation
+    data.tasks[1].history.push({ f: 'pe', old: d(20), new: d(27), at: at(10, '20:15'), by: 'Camille' });
+    return data;
+  }
+  function normalize(d) {
+    if (!d || !Array.isArray(d.tasks)) return null;
+    const themes = (Array.isArray(d.themes) ? d.themes : []).map((th, i) => ({
+      id: th.id || uid(), name: String(th.name ?? ''), color: /^#[0-9a-f]{6}$/i.test(th.color) ? th.color : COLORS[i % COLORS.length],
+    }));
+    const ids = new Set(themes.map(th => th.id));
+    return {
+      start: typeof d.start === 'string' ? d.start : '',
+      today: typeof d.today === 'string' ? d.today : '',
+      updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : '',
+      validated: d.validated && typeof d.validated.at === 'string' ? { at: d.validated.at, by: String(d.validated.by ?? '') } : null,
+      themes,
+      tasks: d.tasks.map(t => {
+        const o = { id: t.id || uid(), themeId: ids.has(t.themeId) ? t.themeId : '', name: String(t.name ?? ''),
+          actor: String(t.actor ?? ''), desc: String(t.desc ?? '') };
+        FIELDS.forEach(f => o[f] = toDay(t[f]) != null ? t[f] : '');
+        o.frozen = !!t.frozen;
+        o.history = (Array.isArray(t.history) ? t.history : []).filter(h => h && (h.f === 'ps' || h.f === 'pe'))
+          .map(h => ({ f: h.f, old: String(h.old ?? ''), new: String(h.new ?? ''), at: String(h.at ?? ''), by: String(h.by ?? '') }));
+        return o;
+      }),
+    };
+  }
+  function load() {
+    try { const d = normalize(JSON.parse(localStorage.getItem(STORAGE_KEY))); if (d) return d; } catch (e) {}
+    return sample();
+  }
+  function save(keepDate) {
+    if (!keepDate || !state.updatedAt) state.updatedAt = new Date().toISOString();
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    catch (e) { toast('Impossible d’enregistrer localement — exportez vos données.'); }
+  }
+
+  // ---------- Règles de gestion ----------
+  const today = () => toDay(state.today) ?? sysToday();
+
+  /*
+   * Règles de gestion, en trois catégories :
+   *  - BLOQUANTES (errors)  : une saisie qui en crée une est refusée ; les anomalies déjà présentes sont signalées en rouge ;
+   *  - CALCULÉES            : réévalué aligné sur le réel (et verrouillé), réévalué vide = prévu initial, écart ;
+   *  - ALERTES (alerts)     : démarrage en retard, tâche à replanifier, nom manquant.
+   * Chaque message : [champ, texte, identifiant].
+   */
+  const LABEL = { ps: 'Le début prévu', pe: 'La fin prévue', rs: 'Le début réévalué', re: 'La fin réévaluée', as: 'Le début réel', ae: 'La fin réelle' };
+  function derive(t) {
+    const v = {}; FIELDS.forEach(f => v[f] = toDay(t[f]));
+    const td = today(), P = toDay(state.start);
+    // Calculées (groupe 2) : début réel => début réévalué ; fin réelle => fin réévaluée ; vide => prévu initial
+    const startR = v.as ?? v.rs ?? v.ps;
+    const endR = v.ae ?? v.re ?? v.pe;
+    const status = v.ae != null ? 'done' : v.as != null ? 'run' : 'todo';
+    // Groupe 6 : une seule formule d'écart, fin réévaluée − fin initiale
+    const gap = endR != null && v.pe != null ? endR - v.pe : null;
+
+    const errors = [], alerts = [];
+    // 1. Cohérence de chaque vision
+    if (v.ps == null) errors.push(['ps', 'Le début prévu est obligatoire.', 'ps-req']);
+    if (v.pe == null) errors.push(['pe', 'La fin prévue est obligatoire.', 'pe-req']);
+    if (v.ps != null && v.pe != null && v.pe < v.ps) errors.push(['pe', 'La fin prévue précède le début prévu.', 'p-order']);
+    if (v.as == null && v.ae == null && (v.rs != null || v.re != null)) {
+      const a = v.rs ?? v.ps, b = v.re ?? v.pe;
+      if (a != null && b != null && b < a) errors.push([v.re != null ? 're' : 'rs', 'La fin réévaluée précède le début réévalué.', 'r-order']);
+    }
+    if (v.ae != null && v.as == null) errors.push(['ae', 'Une fin réelle ne peut pas être saisie sans début réel.', 'a-nostart']);
+    if (v.ae != null && v.as != null && v.ae < v.as) errors.push(['ae', 'La fin réelle précède le début réel.', 'a-order']);
+    // 3. Pas de fait réel dans le futur
+    if (v.as != null && v.as > td) errors.push(['as', `Le début réel ne peut pas dépasser la date du jour (${fmt(td, true)}).`, 'as-future']);
+    if (v.ae != null && v.ae > td) errors.push(['ae', `La fin réelle ne peut pas dépasser la date du jour (${fmt(td, true)}).`, 'ae-future']);
+    // 4. Cadre du projet (les dates réévaluées remplacées par le réel ne comptent pas)
+    if (P != null) FIELDS.forEach(f => {
+      if ((f === 'rs' && v.as != null) || (f === 're' && v.ae != null)) return;
+      if (v[f] != null && v[f] < P) errors.push([f, `${LABEL[f]} précède le début du projet (${fmt(P, true)}).`, 'pre-' + f]);
+    });
+    // 3. Alertes liées à la date du jour
+    if (status === 'todo' && startR != null && startR < td)
+      alerts.push(['rs', `Démarrage en retard : le début réévalué (${fmt(startR, true)}) est dépassé. Saisissez le début réel ou une nouvelle date de début réévaluée.`, 'late-start']);
+    if (status === 'run' && endR != null && endR < td)
+      alerts.push(['re', `À replanifier : la fin réévaluée (${fmt(endR, true)}) est dépassée. Saisissez une nouvelle date de fin réévaluée.`, 'replan']);
+    if (!t.name.trim()) alerts.push(['name', 'Le nom de la tâche est à renseigner.', 'name']);
+    return { ...v, startR, endR, status, gap, errors, alerts };
+  }
+  // Erreurs bloquantes qu'une modification ferait apparaître (les anomalies déjà présentes ne bloquent pas)
+  function newErrors(t, f, value) {
+    const before = new Set(derive(t).errors.map(e => e[2]));
+    return derive({ ...t, [f]: value }).errors.filter(e => !before.has(e[2]));
+  }
+  function checkStart(value) {
+    const n = toDay(value);
+    if (n == null) return 'La date de début du projet est obligatoire.';
+    if (n !== monday(n)) return `Le début du projet doit être un lundi (lundi de cette semaine : ${fmt(monday(n), true)}).`;
+    const dates = state.tasks.flatMap(t => { const d = derive(t); return FIELDS.filter(f => !((f === 'rs' && d.as != null) || (f === 're' && d.ae != null))).map(f => d[f]); }).filter(x => x != null);
+    if (dates.length && Math.min(...dates) < n) return `Des dates de tâches précèdent ce lundi (la plus ancienne : ${fmt(Math.min(...dates), true)}).`;
+    return null;
+  }
+
+  const STATUS = {
+    done: { full: 'Terminé', abbr: 'Term.' },
+    run:  { full: 'En cours', abbr: 'En c.' },
+    todo: { full: 'À venir', abbr: 'À ven.' },
+  };
+  function badge(d) {
+    const late = d.status === 'done' && d.gap > 0;
+    const s = STATUS[d.status];
+    return `<span class="badge ${d.status}${late ? ' late' : ''}">`
+      + `<span><span class="full">${s.full}</span><span class="abbr">${s.abbr}</span></span>`
+      + `<span class="e">${fmtGap(d.gap)}</span></span>`;
+  }
+
+  // ---------- Agrégats ----------
+  function projectInfo() {
+    const ds = state.tasks.map(derive);
+    const td = today();
+    const total = ds.length;
+    const done = ds.filter(d => d.status === 'done').length;
+    const run = ds.filter(d => d.status === 'run').length;
+
+    // Glissement de fin de projet
+    const ends0 = ds.map(d => d.pe).filter(x => x != null);
+    const ends1 = ds.map(d => d.status === 'done' ? d.ae : d.endR).filter(x => x != null);
+    const slip = ends0.length && ends1.length ? Math.max(...ends1) - Math.max(...ends0) : null;
+
+    // Axe de temps : première date de début → dernière date de fin, toutes visions
+    const all = [];
+    ds.forEach(d => {
+      FIELDS.forEach(f => d[f] != null && all.push(d[f]));
+      if (d.status === 'run') all.push(Math.max(td, d.as));
+    });
+    const start = toDay(state.start);
+    const projStart = monday(start ?? (all.length ? Math.min(...all) : td));
+    const min = all.length ? Math.min(...all) : projStart;
+    const max = all.length ? Math.max(...all) : projStart + 6;
+    const axisStart = monday(min);
+    const axisEnd = monday(max) + 7;
+
+    // Burndown : point de départ (début du projet) puis une valeur par période (jour, semaine ou mois, comme le Gantt)
+    const Z = ['month', 'week', 'day'].includes(prefs.zoom) ? prefs.zoom : 'week';
+    const lastEnd = Math.max(projStart, td, ...ds.flatMap(d => [d.pe, d.endR, d.ae]).filter(x => x != null));
+    const ymOf = (n) => { const dt = new Date(n * DAY); return [dt.getUTCFullYear(), dt.getUTCMonth()]; };
+    const dayOf = (y, m, dd) => Math.round(Date.UTC(y, m, dd) / DAY);
+    const series = [{ k: 0, label: 'Départ', short: 'Départ', title: `Départ (${fmt(projStart, true)})`, start: projStart, end: projStart - 1, real: total, plan: total, reval: total }];
+    const MON_L = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const MON_S = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' });
+    const DAY_L = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    let [y, m] = ymOf(projStart);
+    let curIdx = 0;
+    for (let k = 1; k < 2000; k++) {
+      let a, e, label, short, title;
+      if (Z === 'month') {
+        a = Math.max(projStart, dayOf(y, m, 1)); e = dayOf(y, m + 1, 0);
+        label = MON_L.format(new Date(e * DAY));
+        short = MON_S.format(new Date(e * DAY)) + (m === 0 || k === 1 ? ' ' + String(y).slice(2) : '');
+        title = `${label} (fin le ${fmt(e, true)})`;
+        [y, m] = m === 11 ? [y + 1, 0] : [y, m + 1];
+      } else if (Z === 'week') {
+        a = monday(projStart) + 7 * (k - 1); e = a + 6;
+        label = short = 'S' + isoWeek(a);
+        title = `Semaine ${isoWeek(a)} (du ${fmt(a)} au ${fmt(e, true)})`;
+      } else {
+        a = e = projStart + (k - 1);
+        label = short = fmt(e);
+        title = DAY_L.format(new Date(e * DAY));
+      }
+      if (td >= a && td <= e) curIdx = k;
+      series.push({
+        k, start: a, end: e, label, short, title,
+        real: a <= td ? total - ds.filter(d => d.ae != null && d.ae <= e).length : null,
+        plan: ds.filter(d => d.pe == null || d.pe > e).length,
+        reval: ds.filter(d => d.endR == null || d.endR > e).length,
+      });
+      if (e >= lastEnd) break;
+    }
+    const nAlerts = ds.filter(d => d.alerts.some(a => a[2] !== 'name')).length;
+    return { ds, td, total, done, run, slip, nAlerts, projStart, dmin: min, dmax: max, axisStart, axisEnd, curIdx, series };
+  }
+
+  // ---------- Bandeau ----------
+  const HERO = {
+    taches:   ['<strong>Tâches</strong> et dates', 'Saisissez les dates prévues, réévaluées et réelles : tout est recalculé immédiatement.'],
+    gantt:    ['<strong>Gantt</strong> prévu · réévalué · réel', 'Les trois visions de chaque tâche, superposées sur un même axe de temps.'],
+    burndown: ['<strong>Burndown</strong> des actions', 'Actions restant à fermer en fin de chaque mois.'],
+  };
+  function renderHero(info) {
+    const v = prefs.view;
+    $('#heroTitle').innerHTML = HERO[v][0];
+    const unit = { month: 'mois', week: 'semaine', day: 'journée' }[prefs.zoom || 'week'];
+    $('#heroSub').textContent = v === 'burndown' ? `Actions restant à fermer en fin de chaque ${unit}.` : HERO[v][1];
+    $('#bdUnit').textContent = unit;
+    const stat = (n, l) => `<div class="stat"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+    const slip = info.slip == null ? '—' : fmtGap(info.slip);
+    const row = info.series[info.curIdx];
+    let html = '';
+    if (v === 'taches') {
+      html = stat(state.themes.length, 'Thèmes') + stat(info.total, 'Tâches') + stat(info.done, 'Terminées') + stat(info.run, 'En cours')
+        + stat(info.total - info.done - info.run, 'À venir') + stat(info.nAlerts, 'Alertes');
+    } else if (v === 'gantt') {
+      html = stat(`${info.done}<small> / ${info.total}</small>`, 'Tâches terminées')
+        + stat(slip, 'Glissement fin de projet') + stat(info.nAlerts, 'Alertes');
+    } else {
+      html = stat(row.real ?? info.total, `Restantes réelles · ${row.short}`)
+        + stat(row.plan, 'Restantes prévues à la même date')
+        + stat(row.reval, 'Restantes réévaluées');
+    }
+    $('#stats').innerHTML = html;
+  }
+
+  // ---------- Paramètres ----------
+  function renderParams() {
+    $('#pToday').value = state.today || toISO(sysToday());
+    const startMsg = startPending || checkStart(state.start);
+    $('#pStartHint').textContent = startMsg ? (startPending ? 'Saisie refusée : ' : 'Anomalie : ') + startMsg : '';
+    $('#pStartHint').className = 'hint' + (startMsg ? ' err' : '');
+    $('#pStart').setAttribute('aria-invalid', !!startMsg);
+    if (!startPending && document.activeElement !== $('#pStart')) $('#pStart').value = state.start;
+    const up = $('#updatedHint');
+    const ud = state.updatedAt ? new Date(state.updatedAt) : null;
+    up.textContent = ud && !isNaN(ud)
+      ? ud.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' à ' + ud.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+      : '—';
+    up.title = 'Date de la dernière modification des données du planning'
+      + (state.validated ? `\nPrévu initial figé le ${fmtDT(state.validated.at)}${state.validated.by ? ' par ' + state.validated.by : ''}` : '');
+    const nFree = state.tasks.filter(t => !t.frozen).length;
+    const bv = $('#btnValidate');
+    bv.hidden = nFree === 0;
+    bv.innerHTML = ICON_LOCK + (state.validated ? `Figer ${nFree} nouvelle${nFree > 1 ? 's' : ''} tâche${nFree > 1 ? 's' : ''}` : 'Valider le planning');
+    const sim = !!state.today && toDay(state.today) !== sysToday();
+    $('#pTodayHint').textContent = sim ? 'Simulation' : '';
+    $('#pTodayHint').className = 'hint' + (sim ? ' sim' : '');
+    $('#btnToday').hidden = !sim;
+  }
+
+  // ---------- Vue Tâches ----------
+  const ICON_DEL = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+  const COLS = [
+    ['ps', 'Prévu début *'], ['pe', 'Prévu fin *'],
+    ['rs', 'Réévalué début'], ['re', 'Réévalué fin'],
+    ['as', 'Réel début'], ['ae', 'Réel fin'],
+  ];
+  const ICON_PLUS = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+  const ICON_UP = '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>';
+  const ICON_DOWN = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+
+  // Groupes affichés : thèmes dans l'ordre, puis « Sans thème » s'il contient des tâches
+  // Tri par date (valeurs retenues pour le réévalué) ; les dates vides vont toujours en fin de liste
+  function sortTasks(list) {
+    const { key, dir } = prefs.sort;
+    if (key === 'manual') return list;
+    return list.map(t => ({ t, v: derive(t)[key] }))
+      .sort((a, b) => (a.v == null) - (b.v == null) || (a.v == null ? 0 : (a.v - b.v) * dir))
+      .map(x => x.t);
+  }
+  const themeOf = (t) => state.themes.find(th => th.id === t.themeId) || null;
+  function groups() {
+    // Sans regroupement : une seule liste, triée indépendamment des thèmes
+    if (!prefs.groupByTheme) return [{ theme: null, key: '__all__', flat: true, tasks: sortTasks(state.tasks.slice()) }];
+    const ids = new Set(state.themes.map(th => th.id));
+    const g = state.themes.map(th => ({ theme: th, key: th.id, tasks: sortTasks(state.tasks.filter(t => t.themeId === th.id)) }));
+    const orphans = sortTasks(state.tasks.filter(t => !ids.has(t.themeId)));
+    if (orphans.length) g.push({ theme: null, key: NONE, tasks: orphans });
+    return g;
+  }
+  const themeColor = (th) => th ? th.color : '#A8ADB4';
+  const themeMeta = (tasks) => {
+    const n = tasks.length, done = tasks.filter(t => derive(t).status === 'done').length;
+    return n ? `${n} tâche${n > 1 ? 's' : ''} · ${done} terminée${done > 1 ? 's' : ''}` : 'aucune tâche';
+  };
+
+  function renderTasks() {
+    const gs = groups();
+    const opts = state.themes.map(th => `<option value="${th.id}">${esc(th.name || 'Thème sans nom')}</option>`).join('')
+      + '<option value="">— Sans thème —</option>';
+    let n = 0, html = '';
+    gs.forEach((g, gi) => {
+      const th = g.theme;
+      const vis = g.tasks.filter(matchActor);           // tâches de l'acteur filtré
+      if (prefs.actor && !vis.length) { n += g.tasks.length; return; }
+      if (!g.flat) html += `<tr class="theme" data-theme="${g.key}" style="--tc:${themeColor(th)}"><td colspan="11"><div class="theme-bar">`
+        + (th ? `<button class="swatch" data-act="color" title="Changer la couleur du thème" aria-label="Changer la couleur du thème"></button>`
+              + `<input class="tname" type="text" value="${esc(th.name)}" placeholder="Nom du thème" aria-label="Nom du thème">`
+              : `<span class="swatch"></span><span class="tname">Sans thème</span>`)
+        + `<span class="meta" data-meta>${themeMeta(vis)}</span><span class="tools">`
+        + `<button class="btn ghost small" data-act="add" type="button">${ICON_PLUS}Tâche</button>`
+        + (th ? `<button class="icon-btn" data-act="up" title="Monter le thème" aria-label="Monter le thème"${gi === 0 ? ' disabled' : ''}>${ICON_UP}</button>`
+              + `<button class="icon-btn" data-act="down" title="Descendre le thème" aria-label="Descendre le thème"${gi >= state.themes.length - 1 ? ' disabled' : ''}>${ICON_DOWN}</button>`
+              + `<button class="icon-btn del" data-act="del" title="Supprimer le thème" aria-label="Supprimer le thème">${ICON_DEL}</button>` : '')
+        + `</span></div></td></tr>`;
+      const hiddenN = prefs.hideDone ? vis.filter(isDone).length : 0;
+      if (g.flat && !vis.length) html += `<tr class="empty"><td colspan="11">${prefs.actor ? 'Aucune tâche pour cet acteur.' : 'Aucune tâche.'}</td></tr>`;
+      else if (g.flat && hiddenN === vis.length) html += `<tr class="empty"><td colspan="11">Toutes les tâches sont terminées (${hiddenN} masquée${hiddenN > 1 ? 's' : ''}).</td></tr>`;
+      else if (g.flat) { /* pas de ligne vide */ }
+      else if (!vis.length) html += `<tr class="empty"><td colspan="11">Aucune tâche dans ce thème.</td></tr>`;
+      else if (hiddenN === vis.length) html += `<tr class="empty"><td colspan="11">Toutes les tâches de ce thème sont terminées (${hiddenN} masquée${hiddenN > 1 ? 's' : ''}).</td></tr>`;
+      g.tasks.forEach(t => {
+        const i = ++n;                      // numérotation stable, même si des tâches sont masquées
+        if (!matchActor(t) || (prefs.hideDone && isDone(t))) return;
+        const tth = g.flat ? themeOf(t) : th;
+        const open = expanded.has(t.id);
+        html += `
+      <tr class="task${open ? ' open' : ''}" data-id="${t.id}" style="--tc:${themeColor(tth)}">
+        <td class="num">${i}</td>
+        <td class="name" data-label="Tâche"><input type="text" data-f="name" value="${esc(t.name)}" aria-label="Nom de la tâche ${i}"></td>
+        <td class="actor" data-label="Acteur"><input type="text" data-f="actor" value="${esc(t.actor)}" placeholder="Qui ?" aria-label="Acteur de la tâche ${i}"></td>
+        ${COLS.map(([f, l]) => `<td data-label="${l}"><input type="date" data-f="${f}" value="${t[f]}" aria-label="${l} — tâche ${i}"></td>`).join('')}
+        <td class="calc st" data-label="Statut · écart" data-c="st"></td>
+        <td class="act">`
+          + `<button class="icon-btn more" data-more type="button" aria-expanded="${open}" aria-controls="det-${t.id}" title="Détails : thème, description, historique" aria-label="Détails de la tâche ${i}">${ICON_MORE}</button>`
+          + (t.frozen ? `<button class="icon-btn lock" data-unlock type="button"></button>` : '')
+          + `<button class="icon-btn del" data-del title="Supprimer la tâche" aria-label="Supprimer la tâche ${i}">${ICON_DEL}</button></td>
+      </tr>
+      <tr class="details" id="det-${t.id}" data-id="${t.id}" style="--tc:${themeColor(tth)}"${open ? '' : ' hidden'}>
+        <td class="num"></td>
+        <td colspan="10"><div class="det">
+          <label><span>Thème</span><select class="tsel" aria-label="Thème de la tâche ${i}">${opts.replace(`value="${tth ? tth.id : ''}"`, `value="${tth ? tth.id : ''}" selected`)}</select></label>
+          <label><span>Retenu</span><span class="ret" data-c="ret"></span></label>
+          <label class="grow"><span>Description</span><textarea data-f="desc" rows="1" placeholder="Description de la tâche" aria-label="Description de la tâche ${i}">${esc(t.desc)}</textarea></label>
+        </div><ul class="msgs"></ul><div class="hist-slot"></div></td>
+      </tr>`;
+      });
+    });
+    if (!gs.length || (gs.length === 1 && gs[0].flat && !state.tasks.length && !state.themes.length)) html = `<tr class="empty"><td colspan="11">Commencez par ajouter un thème.</td></tr>`;
+    $('#taskBody').innerHTML = html;
+    document.querySelectorAll('#taskBody textarea').forEach(autosize);
+    state.tasks.forEach(updateRow);
+  }
+  function updateMetas() {
+    groups().forEach(g => {
+      const el = document.querySelector(`tr.theme[data-theme="${g.key}"] [data-meta]`);
+      if (el) el.textContent = themeMeta(g.tasks.filter(matchActor));
+    });
+  }
+  function updateRow(t) {
+    const tr = document.querySelector(`tr.task[data-id="${t.id}"]`);
+    if (!tr) return;
+    const d = derive(t);
+    const pend = pending.get(t.id);
+    const det = document.querySelector(`tr.details[data-id="${t.id}"]`);
+    det.querySelector('[data-c=ret]').innerHTML =
+      `réévalué <b>${d.startR != null ? fmt(d.startR, true) : '—'} → ${d.endR != null ? fmt(d.endR, true) : '—'}</b>`;
+    // Indicateur d'anomalie / d'alerte dans la ligne, détail dans le panneau
+    const nErr = d.errors.length + (pend ? 1 : 0), nAl = d.alerts.length;
+    const tip = [pend ? 'Saisie refusée : ' + pend.msg : '', ...d.errors.map(e => e[1]), ...d.alerts.map(a => a[1])].filter(Boolean).join('\n');
+    tr.querySelector('[data-c=st]').innerHTML = badge(d)
+      + (nErr || nAl ? `<button class="icon-btn flag ${nErr ? 'err' : 'alert'}" data-more type="button" title="${esc(tip)}" aria-label="${esc(tip)}">⚠</button>` : '');
+    const bad = new Set(d.errors.map(e => e[0]));
+    if (pend) bad.add(pend.f);
+    const warn = new Set(d.alerts.map(a => a[0]));
+    tr.querySelectorAll('input[data-f]').forEach(inp => {
+      inp.setAttribute('aria-invalid', bad.has(inp.dataset.f));
+      inp.classList.toggle('alerted', !bad.has(inp.dataset.f) && warn.has(inp.dataset.f));
+    });
+    // Groupe 2 : réévalué imposé par le réel (verrouillé)
+    [['rs', 'as', 'Égal au début réel (calculé)'], ['re', 'ae', 'Égale à la fin réelle (calculé)']].forEach(([f, real, why]) => {
+      const inp = tr.querySelector(`input[data-f=${f}]`);
+      const locked = d[real] != null;
+      if (locked) { inp.value = t[real]; inp.title = why; }
+      else if (inp.disabled) { inp.value = t[f]; inp.title = ''; }
+      inp.disabled = locked;
+    });
+    // Groupe 5 : prévu initial figé après validation, sauf déverrouillage tracé
+    const open = unlocked.has(t.id);
+    ['ps', 'pe'].forEach(f => {
+      const inp = tr.querySelector(`input[data-f=${f}]`);
+      inp.disabled = t.frozen && !open;
+      inp.title = inp.disabled ? 'Prévu initial figé : cliquez sur le cadenas pour le modifier (modification tracée).' : (t.frozen ? 'Modification tracée' : '');
+    });
+    const lock = tr.querySelector('[data-unlock]');
+    if (lock) {
+      lock.innerHTML = open ? ICON_UNLOCK : ICON_LOCK;
+      lock.classList.toggle('open', open);
+      lock.title = open ? 'Reverrouiller le prévu initial' : 'Modifier le prévu initial (modification tracée)';
+      lock.setAttribute('aria-label', lock.title);
+    }
+    // Messages : saisie refusée, anomalies, alertes
+    const items = [];
+    if (pend) items.push(`<li class="refused">Saisie refusée : ${esc(pend.msg)}</li>`);
+    d.errors.forEach(e => items.push(`<li class="err">Anomalie : ${esc(e[1])}</li>`));
+    d.alerts.forEach(a => items.push(`<li class="alert">${esc(a[1])}`
+      + (a[2] === 'late-start' || a[2] === 'replan' ? `<button class="btn ghost small" data-focus="${a[0]}" type="button">Saisir une nouvelle date</button>` : '') + '</li>'));
+    det.querySelector('.msgs').innerHTML = items.join('');
+    const more = tr.querySelector('.more');
+    more.classList.toggle('has', !!(t.desc.trim() || t.history.length || items.length));
+    {
+      const slot = det.querySelector('.hist-slot');
+      const wasOpen = !!slot.querySelector('details[open]');
+      slot.innerHTML = t.history.length ? `<details class="hist"${wasOpen ? ' open' : ''}><summary>Prévu initial modifié ${t.history.length} fois</summary><ul>`
+        + t.history.slice().reverse().map(h => `<li><time>${fmtDT(h.at)}</time> — <b>${esc(h.by || '?')}</b> : ${h.f === 'ps' ? 'début' : 'fin'} prévu${h.f === 'pe' ? 'e' : ''} ${h.old ? fmt(toDay(h.old), true) : '—'} → ${h.new ? fmt(toDay(h.new), true) : '—'}</li>`).join('')
+        + '</ul></details>' : '';
+    }
+  }
+
+  // ---------- Vue Gantt ----------
+  function renderGantt(info) {
+    const el = $('#gantt');
+    if (!info.total) { el.innerHTML = '<div class="g-empty">Aucune tâche. Ajoutez des thèmes et des tâches depuis l’onglet Tâches.</div>'; return; }
+    const { td } = info;
+    // Échelle : mois, semaine, jour
+    const Z = ['month', 'week', 'day'].includes(prefs.zoom) ? prefs.zoom : 'week';
+    el.className = 'gantt z-' + Z;
+    const ym = (n) => { const dt = new Date(n * DAY); return [dt.getUTCFullYear(), dt.getUTCMonth()]; };
+    const firstOf = (y, m) => Math.round(Date.UTC(y, m, 1) / DAY);
+    let axisStart, axisEnd;
+    if (Z === 'month') {   // du 1er du mois de la première date au 1er du mois suivant la dernière
+      axisStart = firstOf(...ym(info.dmin));
+      const [ly, lm] = ym(info.dmax);
+      axisEnd = firstOf(ly, lm + 1);
+    } else {               // semaines entières, du lundi au dimanche
+      axisStart = monday(info.dmin);
+      axisEnd = monday(info.dmax) + 7;
+    }
+    const span = axisEnd - axisStart;
+    const weeksN = span / 7;
+    const x = (n) => ((n - axisStart) / span * 100).toFixed(3) + '%';
+    const w = (a, b) => (((b + 1) - a) / span * 100).toFixed(3) + '%'; // fin incluse
+    const showToday = td >= axisStart && td < axisEnd;
+    const todayLine = showToday ? `<div class="g-today" style="left:${x(td + .5)}"></div>` : '';
+    // Mois (coupés aux bornes de l'axe)
+    const months = [];
+    for (let a = firstOf(...ym(axisStart)); a < axisEnd; ) {
+      const [y, m] = ym(a); const b = firstOf(y, m + 1);
+      months.push({ a: Math.max(a, axisStart), b: Math.min(b, axisEnd), y, m });
+      a = b;
+    }
+    // Séparateurs de mois dans chaque ligne de temps
+    const band = months.slice(1).map(mo => `<div class="g-mline" style="left:${x(mo.a)}"></div>`).join('');
+    const MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const MONTH_S = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' });
+    const top = months.map((mo, i) => {
+      const cur = td >= mo.a && td < mo.b;
+      const narrowM = Z === 'week' && mo.b - mo.a < 12;   // mois tronqué en bord d'axe
+      const full = MONTH.format(new Date(mo.a * DAY));
+      const short = MONTH_S.format(new Date(mo.a * DAY)) + (mo.m === 0 || i === 0 ? ' ' + String(mo.y).slice(2) : '');
+      return `<div class="g-month${cur ? ' cur' : ''}" style="flex-grow:${mo.b - mo.a}" title="${full}">`
+        + (narrowM ? `<b>${short}</b>` : `<b class="full">${full}</b><b class="short">${short}</b>`) + `</div>`;
+    }).join('');
+    let sub = '';
+    if (Z === 'week') {
+      const projStart = info.projStart, curMon = monday(td);
+      for (let k = 0; k < weeksN; k++) {
+        const mon = axisStart + 7 * k;
+        const wk = isoWeek(mon);
+        sub += `<div class="g-sub${mon === curMon ? ' cur' : ''}" style="flex-grow:7" title="Semaine ${wk} — du ${fmt(mon)} au ${fmt(mon + 6, true)}"><b>S${wk}</b><span>${fmt(mon)}</span></div>`;
+      }
+    } else if (Z === 'day') {
+      for (let dd = axisStart; dd < axisEnd; dd++) {
+        const dt = new Date(dd * DAY), dow = (dt.getUTCDay() + 6) % 7;
+        sub += `<div class="g-sub${dow >= 5 ? ' we' : ''}${dd === td ? ' cur' : ''}" title="${dt.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}"><span>${'LMMJVSD'[dow]}</span><b>${dt.getUTCDate()}</b></div>`;
+      }
+    }
+    const vars = `--days:${span};--weeks:${weeksN}`;
+    let html = `<div class="g-row g-head" style="${vars}">
+      <div class="g-label">${prefs.groupByTheme ? 'Thème / tâche' : 'Tâche'}</div>
+      <div class="g-axis"><div class="g-scale">${top}</div>${sub ? `<div class="g-scale sub">${sub}</div>` : ''}${todayLine}</div>
+      <div class="g-stat">Statut</div></div>`;
+
+    const dates = (a, b) => (a != null ? fmt(a) : '?') + ' → ' + (b != null ? fmt(b) : '?');
+    const dmap = new Map(state.tasks.map((t, i) => [t.id, info.ds[i]]));
+    const CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    let shown = 0;
+    groups().forEach(g => {
+      // Filtre par acteur : seuls les thèmes contenant des tâches de l'acteur restent affichés
+      g = { ...g, tasks: g.tasks.filter(matchActor) };
+      if (prefs.actor && !g.tasks.length) return;
+      shown += g.tasks.length;
+      const tc = themeColor(g.theme);
+      if (g.flat) { g.tasks.forEach(t => { html += taskRow(t, themeColor(themeOf(t))); }); return; }
+      const ds = g.tasks.map(t => dmap.get(t.id));
+      const closed = prefs.collapsed.includes(g.key);
+      const done = ds.filter(d => d.status === 'done').length;
+      // Barre de synthèse du thème : du premier début au dernier fin retenus
+      const starts = ds.map(d => d.startR ?? d.ps).filter(v => v != null);
+      const ends = ds.map(d => d.status === 'done' ? d.ae : d.endR).filter(v => v != null);
+      let sum = '';
+      if (starts.length && ends.length) {
+        const a = Math.min(...starts), b = Math.max(...ends);
+        if (b >= a) sum = `<div class="g-sum${done === ds.length ? ' done' : ''}" style="left:${x(a)};width:${w(a, b)}" title="${esc((g.theme ? g.theme.name : 'Sans thème') + ' : ' + dates(a, b))}"></div>`;
+      }
+      html += `<div class="g-row g-theme${closed ? ' collapsed' : ''}" style="${vars};--tc:${tc}">
+        <div class="g-label"><button class="g-tbtn" data-toggle="${g.key}" aria-expanded="${!closed}">${CHEV}<span class="swatch" aria-hidden="true"></span><span class="tn">${esc(g.theme ? (g.theme.name || 'Thème sans nom') : 'Sans thème')}</span></button></div>
+        <div class="g-track">${band}${sum}${todayLine}</div>
+        <div class="g-stat"><div class="g-tstat"><b>${done} / ${ds.length}</b><br>terminées</div></div></div>`;
+      if (closed) return;
+      g.tasks.forEach(t => { html += taskRow(t, tc); });
+    });
+    if (prefs.actor && !shown) html += '<div class="g-empty">Aucune tâche pour cet acteur.</div>';
+    el.innerHTML = html;
+
+    function taskRow(t, tc) {
+        const d = dmap.get(t.id);
+        if (prefs.hideDone && d.status === 'done') return '';
+        let bars = '';
+        if (d.ps != null && d.pe != null && d.pe >= d.ps) bars += `<div class="g-bar plan" style="left:${x(d.ps)};width:${w(d.ps, d.pe)}"></div>`;
+        if (d.startR != null && d.endR != null && d.endR >= d.startR) bars += `<div class="g-bar reval" style="left:${x(d.startR)};width:${w(d.startR, d.endR)}"></div>`;
+        if (d.status === 'done' && d.ae >= d.as) bars += `<div class="g-bar real" style="left:${x(d.as)};width:${w(d.as, d.ae)}"></div>`;
+        if (d.status === 'run') { const e = Math.max(td, d.as); bars += `<div class="g-bar real run" style="left:${x(d.as)};width:${w(d.as, e)}"></div>`; }
+        const al = d.alerts.filter(a => a[2] !== 'name');
+        const mark = d.errors.length ? `<span class="warn" title="${esc(d.errors[0][1])}">⚠ </span>`
+          : al.length ? `<span class="warn alert" title="${esc(al[0][1])}">⚠ </span>` : '';
+        return `<div class="g-row g-task" data-id="${t.id}" style="${vars};--tc:${tc}">
+          <div class="g-label"><button class="g-name" data-goto="${t.id}" aria-describedby="gTip">${mark}${esc(t.name || 'Sans nom')}</button></div>
+          <div class="g-track">${band}${bars}${todayLine}</div>
+          <div class="g-stat">${badge(d)}</div></div>`;
+    }
+  }
+
+  // ---------- Vue Burndown ----------
+  function renderBurndown(info) {
+    const box = $('#chart');
+    const W = Math.max(300, box.clientWidth - 24);
+    if (!box.clientWidth) return;
+    const narrow = W < 560;
+    const H = narrow ? 280 : 360;
+    const withMonths = (prefs.zoom || 'week') !== 'month';   // semaine / jour : ligne des mois sous l'axe
+    const m = { l: 40, r: 16, t: 24, b: withMonths ? 58 : 34 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const { total, series, td, curIdx } = info;
+    // Axe par période (départ puis un mois par colonne), colonnes de même largeur
+    const nCol = series.length;
+    const X = (k) => m.l + (k + .5) / nCol * pw;
+    const yMax = Math.max(1, total);
+    const Y = (v) => m.t + ph - v / yMax * ph;
+    const raw = yMax / (narrow ? 4 : 6);
+    const mag = Math.pow(10, Math.floor(Math.log10(Math.max(1, raw))));
+    const step = Math.max(1, [1, 2, 5, 10].map(s => s * mag).find(s => s >= raw) || mag);
+
+    let s = '';
+    for (let v = 0; v <= yMax; v += step) {
+      s += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/>`
+        + `<text class="ax" x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+    }
+    s += `<text class="ytitle" x="${m.l - 8}" y="${m.t - 10}" text-anchor="end">Actions</text>`;
+
+    const colW = pw / nCol;
+    const Z = prefs.zoom || 'week';
+    const labelW = Z === 'month' ? (narrow ? 44 : 100) : Z === 'week' ? 38 : 44;
+    const every = Math.max(1, Math.ceil(labelW / colW));
+    const bw = Math.max(3, Math.min(colW * .55, 56));
+    series.forEach(r => {
+      const cx = X(r.k);
+      s += `<rect class="hot" x="${cx - colW / 2}" y="${m.t}" width="${colW}" height="${ph}" data-k="${r.k}"><title>${r.title} — réel ${r.real ?? '—'} · prévu ${r.plan} · réévalué ${r.reval}</title></rect>`;
+      if (r.real != null) {
+        const h = Y(0) - Y(r.real);
+        s += `<rect class="bar${r.k === curIdx ? ' cur' : ''}" x="${cx - bw / 2}" y="${Y(r.real)}" width="${bw}" height="${h}" pointer-events="none"/>`;
+        if (colW > 22) s += `<text class="val" x="${cx}" y="${Y(r.real) - 4}" text-anchor="middle" pointer-events="none">${r.real}</text>`;
+      }
+      if (r.k === curIdx || (r.k % every === 0 && Math.abs(r.k - curIdx) >= Math.ceil(every * .8)))
+        s += `<text class="ax${r.k === curIdx ? ' cur' : ''}" x="${cx}" y="${H - m.b + 18}" text-anchor="middle">${narrow || Z !== 'month' ? r.short : r.label}</text>`;
+    });
+
+    // Légende des mois sous l'axe (vues semaine et jour) : un libellé par mois, séparateurs aux changements de mois
+    if (withMonths) {
+      const groups = [];
+      series.forEach(r => {
+        if (r.k === 0) return;
+        const dt = new Date(r.end * DAY), key = dt.getUTCFullYear() * 12 + dt.getUTCMonth();
+        const g = groups[groups.length - 1];
+        if (g && g.key === key) g.last = r.k; else groups.push({ key, first: r.k, last: r.k, d: dt });
+      });
+      const ML = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+      const MS = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' });
+      const yM = H - m.b + 42;
+      groups.forEach((g, i) => {
+        const x0 = X(g.first) - colW / 2, x1 = X(g.last) + colW / 2, wd = x1 - x0;
+        if (i > 0) s += `<line class="mgrid" x1="${x0}" x2="${x0}" y1="${m.t}" y2="${yM + 4}"/>`;
+        const txt = wd > 110 ? ML.format(g.d) : wd > 34 ? MS.format(g.d) : '';
+        if (txt) s += `<text class="mlab" x="${(x0 + x1) / 2}" y="${yM}" text-anchor="middle">${txt}</text>`;
+      });
+      s += `<line class="base" x1="${m.l}" x2="${W - m.r}" y1="${H - m.b + 26}" y2="${H - m.b + 26}" opacity=".5"/>`;
+    }
+
+    // Courbes lissées : passent par la valeur de chaque fin de période (départ, puis un point par période).
+    // Interpolation cubique monotone (Fritsch-Carlson) : pas de dépassement, la courbe ne remonte jamais.
+    const smooth = (pts) => {
+      const n = pts.length;
+      if (n < 2) return '';
+      const dx = [], m = [];
+      for (let i = 0; i < n - 1; i++) { dx.push(pts[i + 1][0] - pts[i][0]); m.push((pts[i + 1][1] - pts[i][1]) / dx[i]); }
+      const t = [m[0]];
+      for (let i = 1; i < n - 1; i++) t.push(m[i - 1] * m[i] <= 0 ? 0 : (3 * (dx[i - 1] + dx[i])) / ((2 * dx[i] + dx[i - 1]) / m[i - 1] + (dx[i] + 2 * dx[i - 1]) / m[i]));
+      t.push(m[n - 2]);
+      let p = `M${pts[0][0]},${pts[0][1]}`;
+      for (let i = 0; i < n - 1; i++) {
+        const h = dx[i] / 3;
+        p += `C${pts[i][0] + h},${pts[i][1] + t[i] * h} ${pts[i + 1][0] - h},${pts[i + 1][1] - t[i + 1] * h} ${pts[i + 1][0]},${pts[i + 1][1]}`;
+      }
+      return p;
+    };
+    const curve = (key) => smooth(series.map(r => [X(r.k), Y(r[key])]));
+    s += `<path class="s-plan" d="${curve('plan')}" pointer-events="none"/>`;
+    s += `<path class="s-reval" d="${curve('reval')}" pointer-events="none"/>`;
+    s += `<line class="base" x1="${m.l}" x2="${W - m.r}" y1="${Y(0)}" y2="${Y(0)}"/>`;
+
+    // Aujourd'hui : position proportionnelle dans le mois en cours (entre la fin du mois précédent et celle du mois en cours)
+    if (curIdx > 0) {
+      const prevEnd = series[curIdx - 1].k === 0 ? series[curIdx].start - 1 : series[curIdx - 1].end;
+      const f = (td - prevEnd) / (series[curIdx].end - prevEnd);
+      const tx = X(curIdx - 1) + f * colW;
+      s += `<line class="today" x1="${tx}" x2="${tx}" y1="${m.t - 6}" y2="${Y(0)}"/>`
+        + `<text class="today-l" x="${tx + 4}" y="${m.t - 8}">Aujourd'hui</text>`;
+    }
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Burndown : actions restantes par période, réel, prévu initial et prévu réévalué">${s}</svg>`;
+
+    const show = (k) => {
+      const r = series[k];
+      $('#readout').innerHTML = `<b>${r.title}</b> — `
+        + `réel : <b>${r.real ?? '—'}</b> · prévu initial : <b>${r.plan}</b> · prévu réévalué : <b>${r.reval}</b>`;
+    };
+    box.querySelectorAll('.hot').forEach(h => h.addEventListener('mouseenter', () => show(+h.dataset.k)));
+    show(curIdx);
+  }
+
+  // ---------- Orchestration ----------
+  const isDone = (t) => derive(t).status === 'done';
+  const EYE = '<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const EYE_OFF = '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.9 8.3 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.3M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+  const SORT_LABELS = { ps: 'début prévu', pe: 'fin prévue', startR: 'début réévalué', endR: 'fin réévaluée', as: 'début réel', ae: 'fin réelle' };
+  const ICON_ASC = '<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
+  const ICON_DESC = '<svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
+  function renderSortControls() {
+    const { key, dir } = prefs.sort;
+    document.querySelectorAll('[data-sort-key]').forEach(sel => sel.value = key);
+    document.querySelectorAll('[data-sort-dir]').forEach(b => {
+      b.disabled = key === 'manual';
+      b.innerHTML = dir > 0 ? ICON_ASC : ICON_DESC;
+      b.title = dir > 0 ? 'Ordre croissant (plus anciennes d’abord)' : 'Ordre décroissant (plus récentes d’abord)';
+      b.setAttribute('aria-label', b.title);
+    });
+    document.querySelectorAll('.tasks th[data-col]').forEach(th => {
+      if (th.dataset.col === key) th.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending');
+      else th.removeAttribute('aria-sort');
+    });
+  }
+  function setSort(key, dir) {
+    prefs.sort = { key, dir: dir ?? (prefs.sort.key === key ? -prefs.sort.dir : 1) };
+    savePrefs(); renderTasks(); refresh();
+    toast(key === 'manual' ? 'Tâches dans l’ordre de saisie'
+      : `Tri par ${SORT_LABELS[key]} (${prefs.sort.dir > 0 ? 'croissant' : 'décroissant'})`);
+  }
+  document.querySelectorAll('[data-sort-key]').forEach(sel => sel.addEventListener('change', () => setSort(sel.value, 1)));
+  document.querySelectorAll('[data-sort-dir]').forEach(b => b.addEventListener('click', () => setSort(prefs.sort.key, -prefs.sort.dir)));
+  document.querySelector('.tasks thead').addEventListener('click', e => {
+    const b = e.target.closest('[data-sort]'); if (b) setSort(b.dataset.sort);
+  });
+
+  // ---------- Filtre par acteur (Gantt) ----------
+  const NO_ACTOR = '__none__';
+  const matchActor = (t) => !prefs.actor || (prefs.actor === NO_ACTOR ? !t.actor.trim() : t.actor.trim() === prefs.actor);
+  function renderActorFilter() {
+    const sels = document.querySelectorAll('[data-actor-filter]');
+    const counts = new Map();
+    state.tasks.forEach(t => { const a = t.actor.trim() || NO_ACTOR; counts.set(a, (counts.get(a) || 0) + 1); });
+    if (prefs.actor && !counts.has(prefs.actor)) { prefs.actor = ''; savePrefs(); }
+    const names = [...counts.keys()].filter(a => a !== NO_ACTOR).sort((a, b) => a.localeCompare(b, 'fr'));
+    const html = `<option value="">Tous les acteurs (${state.tasks.length})</option>`
+      + names.map(a => `<option value="${esc(a)}">${esc(a)} (${counts.get(a)})</option>`).join('')
+      + (counts.has(NO_ACTOR) ? `<option value="${NO_ACTOR}">Non renseigné (${counts.get(NO_ACTOR)})</option>` : '');
+    sels.forEach(sel => { sel.innerHTML = html; sel.value = prefs.actor; sel.classList.toggle('active', !!prefs.actor); });
+  }
+  document.querySelectorAll('[data-actor-filter]').forEach(sel => sel.addEventListener('change', e => {
+    prefs.actor = e.target.value; savePrefs(); hideTip(); renderTasks(); refresh();
+  }));
+
+  function renderGroupButtons() {
+    document.querySelectorAll('[data-group-toggle]').forEach(b => {
+      b.setAttribute('aria-pressed', String(!!prefs.groupByTheme));
+      b.innerHTML = ICON_GROUP + 'Grouper par thème';
+      b.title = prefs.groupByTheme ? 'Le tri s’applique dans chaque thème — cliquez pour trier toutes les tâches ensemble'
+                                   : 'Toutes les tâches sont triées ensemble — cliquez pour regrouper par thème';
+    });
+  }
+  document.querySelectorAll('[data-group-toggle]').forEach(b => b.addEventListener('click', () => {
+    prefs.groupByTheme = !prefs.groupByTheme; savePrefs();
+    renderTasks(); refresh();
+    toast(prefs.groupByTheme ? 'Tâches regroupées par thème' : 'Tâches triées indépendamment des thèmes');
+  }));
+
+  function renderHideButtons() {
+    const n = state.tasks.filter(isDone).length;
+    document.querySelectorAll('[data-hide-done]').forEach(b => {
+      b.setAttribute('aria-pressed', String(!!prefs.hideDone));
+      b.innerHTML = prefs.hideDone ? `${EYE}Afficher les terminées (${n})` : `${EYE_OFF}Masquer les terminées (${n})`;
+      b.title = prefs.hideDone ? 'Réafficher les tâches terminées' : 'Cacher les tâches terminées';
+    });
+  }
+  document.querySelectorAll('[data-hide-done]').forEach(b => b.addEventListener('click', () => {
+    prefs.hideDone = !prefs.hideDone; savePrefs();
+    renderTasks(); refresh();
+    toast(prefs.hideDone ? 'Tâches terminées masquées' : 'Tâches terminées affichées');
+  }));
+
+  const pending = new Map();     // saisies refusées en cours : id tâche → { f, msg }
+  const unlocked = new Set();
+  const expanded = new Set();     // tâches dont le panneau de détails est ouvert (session)    // tâches dont le prévu initial est déverrouillé (session)
+  let startPending = null;
+  function ensureAuthor() {
+    if (prefs.author) return prefs.author;
+    const n = prompt('Votre nom, pour tracer les modifications du prévu initial :', '');
+    if (!n || !n.trim()) return null;
+    prefs.author = n.trim(); savePrefs();
+    return prefs.author;
+  }
+  // Trace d'une modification du prévu initial ; les frappes successives sur un même champ sont regroupées
+  function trace(t, f, oldV, newV) {
+    const now = new Date();
+    const last = t.history[t.history.length - 1];
+    if (last && last.f === f && last.by === prefs.author && now - Date.parse(last.at) < 5 * 60e3) {
+      last.new = newV; last.at = now.toISOString();
+      if (last.new === last.old) t.history.pop();
+    } else t.history.push({ f, old: oldV, new: newV, at: now.toISOString(), by: prefs.author });
+  }
+
+  function autosize(ta) { if (!ta.offsetParent) return; ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; }
+
+  // Infobulle du Gantt : acteur, description et dates de la tâche survolée
+  const tipEl = Object.assign(document.createElement('div'), { className: 'g-tip', id: 'gTip' });
+  tipEl.setAttribute('role', 'tooltip');
+  document.body.append(tipEl);
+  let tipId = null;
+  const ICON_USER = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
+  function tipHTML(t) {
+    const d = derive(t);
+    const th = state.themes.find(x => x.id === t.themeId);
+    const r = (a, b) => (a != null ? fmt(a, true) : '—') + ' → ' + (b != null ? fmt(b, true) : '—');
+    const real = d.status === 'todo' ? 'non commencée' : d.status === 'run' ? `${fmt(d.as, true)} → en cours` : r(d.as, d.ae);
+    return `<div class="tt">${esc(th ? th.name : 'Sans thème')}</div>
+      <h4>${esc(t.name || 'Sans nom')}</h4>
+      <div class="actor${t.actor.trim() ? '' : ' none'}">${ICON_USER}${esc(t.actor.trim() || 'Acteur non renseigné')}</div>
+      <p class="desc${t.desc.trim() ? '' : ' none'}">${esc(t.desc.trim() || 'Pas de description')}</p>
+      <dl><dt>Prévu</dt><dd>${r(d.ps, d.pe)}</dd><dt>Réévalué</dt><dd>${r(d.startR, d.endR)}</dd><dt>Réel</dt><dd>${real}</dd></dl>
+      ${d.errors.length || d.alerts.length ? `<ul class="tip-al">${d.errors.map(e => `<li class="err">⚠ ${esc(e[1])}</li>`).join('')}${d.alerts.map(a => `<li class="alert">⚠ ${esc(a[1])}</li>`).join('')}</ul>` : ''}
+      ${t.history.length ? `<p class="hist-note">Prévu initial modifié ${t.history.length} fois — dernière modification le ${fmtDT(t.history[t.history.length - 1].at)} par ${esc(t.history[t.history.length - 1].by || '?')}</p>` : ''}
+      ${badge(d)}`;
+  }
+  function showTip(row, x, y) {
+    const t = state.tasks.find(tk => tk.id === row.dataset.id); if (!t) return;
+    if (tipId !== t.id) {
+      document.querySelectorAll('.g-row.hl').forEach(r => r.classList.remove('hl'));
+      row.classList.add('hl');
+      tipEl.innerHTML = tipHTML(t);
+      tipEl.style.setProperty('--tc', getComputedStyle(row).getPropertyValue('--tc'));
+      tipId = t.id;
+    }
+    const w = tipEl.offsetWidth, h = tipEl.offsetHeight, m = 12;
+    let left = x + 16, top = y + 18;
+    if (left + w > innerWidth - m) left = Math.max(m, x - w - 16);
+    if (top + h > innerHeight - m) top = Math.max(m, y - h - 18);
+    tipEl.style.left = left + 'px'; tipEl.style.top = top + 'px';
+    tipEl.classList.add('show');
+  }
+  function hideTip() {
+    tipEl.classList.remove('show'); tipId = null;
+    document.querySelectorAll('.g-row.hl').forEach(r => r.classList.remove('hl'));
+  }
+  const gEl = $('#gantt');
+  gEl.addEventListener('mousemove', e => {
+    const row = e.target.closest('.g-row.g-task');
+    row ? showTip(row, e.clientX, e.clientY) : hideTip();
+  });
+  gEl.addEventListener('mouseleave', hideTip);
+  gEl.addEventListener('focusin', e => {
+    const row = e.target.closest('.g-row.g-task'); if (!row) return;
+    const b = e.target.getBoundingClientRect();
+    showTip(row, b.right - 16, b.bottom - 8);
+  });
+  gEl.addEventListener('focusout', hideTip);
+  gEl.addEventListener('scroll', hideTip, { passive: true });
+  window.addEventListener('scroll', hideTip, { passive: true });
+  // Écran tactile : un appui sur la ligne de temps affiche l'infobulle
+  gEl.addEventListener('click', e => {
+    const tr = e.target.closest('.g-row.g-task .g-track'); if (!tr) return;
+    e.stopPropagation(); showTip(tr.parentElement, e.clientX, e.clientY);
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('#gantt')) hideTip(); });
+
+  function refresh() {
+    renderHideButtons();
+    renderSortControls();
+    renderGroupButtons();
+    renderActorFilter();
+    renderZoom();
+    if (prefs.view === 'taches') state.tasks.forEach(updateRow);
+    const info = projectInfo();
+    renderHero(info);
+    renderParams();
+    if (prefs.view === 'gantt') {
+      renderGantt(info);
+      if (ganttScroll) {
+        ganttScroll = false;
+        const g = $('#gantt'), axis = g.querySelector('.g-head .g-axis'), line = axis && axis.querySelector('.g-today');
+        // « Aujourd'hui » au premier tiers de la zone visible (entre la colonne des tâches et celle des statuts)
+        const vis = g.clientWidth - axis.offsetLeft - (g.querySelector('.g-head .g-stat')?.offsetWidth || 0);
+        if (line && prefs.zoom !== 'month') g.scrollLeft = Math.max(0, line.offsetLeft - vis / 3);
+        else g.scrollLeft = 0;
+      }
+    }
+    if (prefs.view === 'burndown') renderBurndown(info);
+  }
+  let ganttScroll = true;
+  function renderZoom() {
+    document.querySelectorAll('[data-zoom]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.zoom === (prefs.zoom || 'week'))));
+  }
+  document.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => {
+    prefs.zoom = b.dataset.zoom; savePrefs(); ganttScroll = true; hideTip(); refresh();
+  }));
+  function setView(v) {
+    if (v === 'gantt' && prefs.view !== 'gantt') ganttScroll = true;
+    prefs.view = v; savePrefs();
+    document.querySelectorAll('.main-nav button').forEach(b => {
+      b.classList.toggle('active', b.dataset.view === v);
+      b.setAttribute('aria-current', b.dataset.view === v ? 'page' : 'false');
+    });
+    document.querySelectorAll('.view').forEach(s => s.hidden = s.id !== 'view-' + v);
+    hideTip();
+    if (v === 'taches') { if (prefs.sort.key !== 'manual') renderTasks(); document.querySelectorAll('#taskBody textarea').forEach(autosize); }
+    refresh();
+  }
+
+  // ---------- Événements ----------
+  document.querySelectorAll('.main-nav button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+
+  // Début du projet : saisie bloquante (lundi, et pas après une date de tâche)
+  $('#pStart').addEventListener('input', e => {
+    const err = checkStart(e.target.value);
+    if (err) { startPending = err; renderParams(); return; }
+    startPending = null; state.start = e.target.value; save(); refresh();
+  });
+  $('#pStart').addEventListener('blur', () => {
+    if (!startPending) return;
+    const msg = startPending; startPending = null;
+    $('#pStart').value = state.start; refresh(); toast('Saisie refusée : ' + msg);
+  });
+  $('#pToday').addEventListener('input', e => {
+    state.today = e.target.value && toDay(e.target.value) !== sysToday() ? e.target.value : '';
+    save(); refresh();
+  });
+  $('#btnToday').addEventListener('click', () => { state.today = ''; save(); refresh(); });
+
+  $('#taskBody').addEventListener('input', e => {
+    const inp = e.target.closest('[data-f]'); if (!inp) return;
+    if (inp.tagName === 'TEXTAREA') autosize(inp);
+    const t = state.tasks.find(x => x.id === inp.closest('tr').dataset.id); if (!t) return;
+    const f = inp.dataset.f;
+    if (FIELDS.includes(f)) {
+      // Règles bloquantes : la valeur n'est pas enregistrée ; elle sera annulée en quittant le champ
+      const errs = newErrors(t, f, inp.value);
+      if (errs.length) {
+        const prev = pending.get(t.id);
+        if (!prev || prev.msg !== errs[0][1]) toast('Saisie refusée : ' + errs[0][1]);
+        pending.set(t.id, { f, msg: errs[0][1] }); updateRow(t); return;
+      }
+      pending.delete(t.id);
+      if (t.frozen && (f === 'ps' || f === 'pe') && t[f] !== inp.value) trace(t, f, t[f], inp.value);
+    }
+    t[f] = inp.value;
+    save(); updateRow(t); updateMetas(); refresh();
+  });
+  $('#taskBody').addEventListener('focusout', e => {
+    const inp = e.target.closest('input[data-f]'); if (!inp) return;
+    const id = inp.closest('tr').dataset.id;
+    const p = pending.get(id);
+    if (!p || p.f !== inp.dataset.f) return;
+    const t = state.tasks.find(x => x.id === id);
+    pending.delete(id); inp.value = t[p.f]; updateRow(t);
+    toast('Saisie refusée : ' + p.msg);
+  });
+  $('#taskBody').addEventListener('click', e => {
+    const mb = e.target.closest('[data-more]');
+    if (mb) {
+      const id = mb.closest('tr').dataset.id;
+      const open = !expanded.has(id);
+      open ? expanded.add(id) : expanded.delete(id);
+      const tr = document.querySelector(`tr.task[data-id="${id}"]`), det = document.querySelector(`tr.details[data-id="${id}"]`);
+      tr.classList.toggle('open', open); det.hidden = !open;
+      tr.querySelector('.more').setAttribute('aria-expanded', open);
+      if (open) det.querySelectorAll('textarea').forEach(autosize);
+      return;
+    }
+    const fb = e.target.closest('[data-focus]');
+    if (fb) {
+      const inp = document.querySelector(`tr.task[data-id="${fb.closest('tr').dataset.id}"] input[data-f=${fb.dataset.focus}]`);
+      if (inp) { inp.focus(); try { inp.showPicker(); } catch (err) {} }
+      return;
+    }
+    const lb = e.target.closest('[data-unlock]');
+    if (!lb) return;
+    const t = state.tasks.find(x => x.id === lb.closest('tr').dataset.id);
+    if (unlocked.has(t.id)) { unlocked.delete(t.id); updateRow(t); return; }
+    const who = ensureAuthor(); if (!who) return;
+    if (!confirm(`Modifier le prévu initial de « ${t.name || 'sans nom'} » ?\n\nNormalement, tout glissement passe par le réévalué. Cette modification sera tracée : ${who}, date et ancienne valeur.`)) return;
+    unlocked.add(t.id); updateRow(t);
+    tr_focus(t.id, 'ps');
+  });
+  const tr_focus = (id, f) => { const i = document.querySelector(`tr.task[data-id="${id}"] input[data-f=${f}]`); if (i) i.focus(); };
+
+  // Validation du planning : fige le prévu initial des tâches non encore figées
+  $('#btnValidate').addEventListener('click', () => {
+    const free = state.tasks.filter(t => !t.frozen);
+    const bad = free.filter(t => derive(t).errors.some(e => e[0] === 'ps' || e[0] === 'pe'));
+    if (bad.length) { toast(`Corrigez d’abord le prévu initial de : ${bad.map(t => t.name || 'sans nom').join(', ')}`); return; }
+    const who = ensureAuthor(); if (!who) return;
+    if (!confirm(`Figer le prévu initial de ${free.length} tâche${free.length > 1 ? 's' : ''} ?\n\nEnsuite, tout glissement passera par le réévalué. Une modification du prévu initial restera possible, mais elle sera tracée (qui, quand, ancienne valeur).`)) return;
+    free.forEach(t => { t.frozen = true; });
+    if (!state.validated) state.validated = { at: new Date().toISOString(), by: who };
+    save(); renderTasks(); refresh();
+    toast(`Prévu initial figé pour ${free.length} tâche${free.length > 1 ? 's' : ''}`);
+  });
+  $('#taskBody').addEventListener('click', e => {
+    const b = e.target.closest('[data-del]'); if (!b) return;
+    const id = b.closest('tr').dataset.id;
+    const t = state.tasks.find(x => x.id === id);
+    if (!confirm(`Supprimer la tâche « ${t.name || 'sans nom'} » ?`)) return;
+    state.tasks = state.tasks.filter(x => x.id !== id);
+    save(); renderTasks(); refresh(); toast('Tâche supprimée');
+  });
+  const addTask = (themeId) => {
+    const ps = Math.max(today(), toDay(state.start) ?? today());  // jamais avant le début du projet, pas de retard d'emblée
+    if (themeId === undefined) themeId = state.themes.length ? state.themes[state.themes.length - 1].id : '';
+    const actor = prefs.actor && prefs.actor !== NO_ACTOR ? prefs.actor : '';   // reste visible si un filtre est actif
+    const t = { id: uid(), themeId, name: 'Nouvelle tâche', actor, desc: '', ps: toISO(ps), pe: toISO(ps + 4), rs: '', re: '', as: '', ae: '', frozen: false, history: [] };
+    state.tasks.push(t); save(); renderTasks(); refresh();
+    const inp = document.querySelector(`tr.task[data-id="${t.id}"] input[data-f=name]`);
+    inp.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    inp.focus({ preventScroll: true }); inp.select();
+  };
+  const addTheme = () => {
+    const used = new Set(state.themes.map(th => th.color));
+    const th = { id: uid(), name: 'Nouveau thème', color: COLORS.find(c => !used.has(c)) || COLORS[state.themes.length % COLORS.length] };
+    state.themes.push(th); save(); renderTasks(); refresh();
+    const inp = document.querySelector(`tr.theme[data-theme="${th.id}"] input.tname`);
+    inp.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    inp.focus({ preventScroll: true }); inp.select();
+  };
+  $('#btnAdd').addEventListener('click', () => addTask());
+  $('#btnAddTheme').addEventListener('click', addTheme);
+  $('#btnAddTheme2').addEventListener('click', addTheme);
+
+  // Thèmes : renommer, couleur, ordre, suppression, ajout de tâche
+  $('#taskBody').addEventListener('input', e => {
+    const inp = e.target.closest('input.tname'); if (!inp) return;
+    const th = state.themes.find(x => x.id === inp.closest('tr').dataset.theme); if (!th) return;
+    th.name = inp.value;
+    document.querySelectorAll('select.tsel option[value="' + th.id + '"]').forEach(o => o.textContent = th.name || 'Thème sans nom');
+    save(); refresh();
+  });
+  $('#taskBody').addEventListener('change', e => {
+    const sel = e.target.closest('select.tsel'); if (!sel) return;
+    const t = state.tasks.find(x => x.id === sel.closest('tr').dataset.id); if (!t) return;
+    t.themeId = sel.value;
+    // la tâche passe en fin de son nouveau thème
+    state.tasks = state.tasks.filter(x => x !== t).concat(t);
+    save(); renderTasks(); refresh();
+    const th = state.themes.find(x => x.id === t.themeId);
+    toast(`Tâche déplacée vers « ${th ? th.name || 'Thème sans nom' : 'Sans thème'} »`);
+  });
+  $('#taskBody').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const key = b.closest('tr').dataset.theme;
+    const i = state.themes.findIndex(x => x.id === key);
+    const th = state.themes[i];
+    const act = b.dataset.act;
+    if (act === 'add') return addTask(th ? th.id : '');
+    if (!th) return;
+    if (act === 'color') th.color = COLORS[(COLORS.indexOf(th.color) + 1) % COLORS.length];
+    if (act === 'up' && i > 0) [state.themes[i - 1], state.themes[i]] = [state.themes[i], state.themes[i - 1]];
+    if (act === 'down' && i < state.themes.length - 1) [state.themes[i + 1], state.themes[i]] = [state.themes[i], state.themes[i + 1]];
+    if (act === 'del') {
+      const n = state.tasks.filter(t => t.themeId === th.id).length;
+      if (!confirm(`Supprimer le thème « ${th.name || 'sans nom'} » ?` + (n ? `\nSes ${n} tâche(s) seront conservées dans « Sans thème ».` : ''))) return;
+      state.themes.splice(i, 1);
+      state.tasks.forEach(t => { if (t.themeId === th.id) t.themeId = ''; });
+    }
+    save(); renderTasks(); refresh();
+    const again = document.querySelector(`tr.theme[data-theme="${key}"] [data-act="${act}"]`);
+    if (again && !again.disabled) again.focus();
+  });
+
+  $('#gantt').addEventListener('click', e => {
+    const tg = e.target.closest('[data-toggle]');
+    if (tg) {
+      const k = tg.dataset.toggle;
+      prefs.collapsed = prefs.collapsed.includes(k) ? prefs.collapsed.filter(x => x !== k) : prefs.collapsed.concat(k);
+      savePrefs(); refresh();
+      const again = document.querySelector(`[data-toggle="${k}"]`); if (again) again.focus();
+      return;
+    }
+    const b = e.target.closest('[data-goto]'); if (!b) return;
+    setView('taches');
+    const tr = document.querySelector(`tr.task[data-id="${b.dataset.goto}"]`);
+    tr.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    tr.querySelector('input[data-f=name]').focus({ preventScroll: true });
+  });
+
+  // Mode d'emploi placé en tête du fichier exporté (JSON valide : le bloc « _aide » est ignoré à l'import)
+  const EXPORT_HELP = {
+    format: 'Fichier d’échange de l’outil de suivi de planning (plan.html). Il se réimporte avec le bouton « Importer ».',
+    remplissage: [
+      'Toutes les dates sont au format AAAA-MM-JJ (exemple : "2026-11-17"). Une date non renseignée s’écrit "".',
+      'Ne saisir que les données d’entrée : le statut, les dates retenues, l’écart, les alertes et le burndown sont recalculés par l’outil.',
+      'Chaque « id » est libre mais doit être unique. Une tâche est rattachée à son thème par « themeId » (vide = sans thème).',
+      'Le bloc « _aide » peut être supprimé ou laissé tel quel : il est ignoré à l’import.',
+      'À l’import, les règles bloquantes ne sont pas appliquées : les incohérences apparaissent comme des anomalies (en rouge) à corriger dans l’outil.',
+    ],
+    projet: {
+      start: 'Début du projet. Doit être un lundi ; toutes les dates des tâches doivent être postérieures ou égales.',
+      today: 'Date du jour simulée. Vide = date du jour réelle de l’ordinateur.',
+      updatedAt: 'Date et heure de la dernière mise à jour du planning (renseignée automatiquement).',
+      validated: 'Validation du planning : { "at": date-heure, "by": nom } ou null si le prévu initial n’est pas encore figé.',
+    },
+    themes: {
+      id: 'Identifiant unique du thème.',
+      name: 'Nom du thème.',
+      color: 'Couleur du thème au format #RRGGBB.',
+    },
+    tasks: {
+      id: 'Identifiant unique de la tâche.',
+      themeId: 'Identifiant du thème de rattachement ("" = sans thème).',
+      name: 'Nom de la tâche.',
+      actor: 'Acteur (personne responsable).',
+      desc: 'Description libre.',
+      ps: 'Début prévu (prévu initial) — obligatoire.',
+      pe: 'Fin prévue (prévu initial) — obligatoire, ≥ début prévu.',
+      rs: 'Début réévalué — facultatif ; vide = début prévu ; remplacé par le début réel dès que la tâche a démarré.',
+      re: 'Fin réévaluée — facultative ; vide = fin prévue ; remplacée par la fin réelle quand la tâche est terminée.',
+      as: 'Début réel — à saisir au démarrage ; ≤ date du jour.',
+      ae: 'Fin réelle — à saisir à la clôture ; exige un début réel ; ≤ date du jour.',
+      frozen: 'true si le prévu initial est figé (planning validé) ; ses modifications sont alors tracées dans « history ».',
+      history: 'Modifications tracées du prévu initial : liste de { "f": "ps" ou "pe", "old": ancienne date, "new": nouvelle date, "at": date-heure, "by": auteur }.',
+    },
+    statut: 'Calculé : « Terminé » si fin réelle saisie, « En cours » si seul le début réel est saisi, « À venir » sinon.',
+    ecart: 'Calculé : fin réévaluée retenue − fin prévue, en jours.',
+  };
+  $('#btnExport').addEventListener('click', () => {
+    const out = { _aide: EXPORT_HELP, ...state };
+    const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'planning.json' });
+    a.click(); URL.revokeObjectURL(a.href);
+  });
+  $('#btnImport').addEventListener('click', () => $('#fileInput').click());
+  $('#fileInput').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try {
+      const d = normalize(JSON.parse(await f.text()));
+      if (!d) throw new Error();
+      state = d; save(true); renderTasks(); refresh(); toast(`${d.tasks.length} tâche(s) importée(s)`);
+    } catch (err) { toast('Fichier invalide : JSON attendu avec une liste « tasks ».'); }
+  });
+
+  let rz;
+  window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => prefs.view === 'burndown' && refresh(), 120); });
+
+  let toastTimer;
+  function toast(msg) {
+    const el = $('#toast'); el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  renderTasks();
+  setView(['taches', 'gantt', 'burndown'].includes(prefs.view) ? prefs.view : 'gantt');
+})();
+</script>
+</body>
+</html>
