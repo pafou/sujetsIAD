@@ -53,6 +53,6 @@ jobs:
 
       - name: Run server tests
         env:
-          DATABASE_URL: postgres://sujetsiad:sujetsiad@localhost:5432/sujetsiad
+          TEST_DATABASE_URL: postgres://sujetsiad:sujetsiad@localhost:5432/sujetsiad_test
         run: npm test
         working-directory: server

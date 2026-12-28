@@ -6,6 +6,7 @@
     "dev": "tsx watch src/main.ts",
     "build": "tsc",
     "start": "node dist/main.js",
+    "seed": "tsx src/seed.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
