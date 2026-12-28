@@ -28,6 +28,8 @@ const save = (page: Page) => page.getByRole('dialog').getByRole('button', { name
 const importFile = async (page: Page, content: object, mode: string) => {
   await page.locator('input[type=file]').setInputFiles({ name: 'import.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(content)) })
   await page.getByRole('dialog').getByRole('button', { name: mode }).click()
+  // Le dialogue ne se ferme qu'une fois l'import terminé (la notification peut dater de l'import précédent)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('status')).toContainText(`Import (${mode.toLowerCase()})`)
 }
 
