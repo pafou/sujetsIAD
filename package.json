@@ -1,0 +1,18 @@
+{
+  "name": "kilo-mistral-config",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Configuration Kilo CLI pour le provider LLM Mistral",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@kilocode/plugin": "7.4.7",
+    "@ai-sdk/mistral": "0.0.16"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "@types/node": "^24.0.0"
+  }
+}

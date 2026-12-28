@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: sujetsiad
+          POSTGRES_USER: sujetsiad
+          POSTGRES_PASSWORD: sujetsiad
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sujetsiad -d sujetsiad"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install server deps
+        run: npm ci
+        working-directory: server
+
+      - name: Install client deps
+        run: npm ci
+        working-directory: client
+
+      - name: Typecheck server
+        run: npm run typecheck
+        working-directory: server
+
+      - name: Typecheck client
+        run: npx tsc --noEmit
+        working-directory: client
+
+      - name: Build client
+        run: npm run build
+        working-directory: client
+
+      - name: Run server tests
+        env:
+          DATABASE_URL: postgres://sujetsiad:sujetsiad@localhost:5432/sujetsiad
+        run: npm test
+        working-directory: server
