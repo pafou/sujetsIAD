@@ -2,19 +2,21 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { pool } from './db.js';
 
+export const colorSchema = z.string().regex(/^#[0-9a-f]{6}$/i, 'couleur attendue au format #RRGGBB');
+
 export const exportSchema = z.object({
   format: z.literal('sujetsIAD'),
   version: z.literal(1),
   themes: z.array(z.object({
     id: z.string().min(1),
-    name: z.string().min(1).max(120),
+    name: z.string().trim().min(1).max(120),
     description: z.string().max(300).nullish(),
-    color: z.string().max(9).optional(),
+    color: colorSchema.optional(),
   })),
   sujets: z.array(z.object({
     id: z.string().min(1),
     themeId: z.string().min(1),
-    title: z.string().min(1).max(200),
+    title: z.string().trim().min(1).max(200),
     description: z.string().nullish(),
     jalons: z.array(z.unknown()).default([]),
   })),
