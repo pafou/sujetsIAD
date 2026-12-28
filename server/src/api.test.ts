@@ -1,48 +1,20 @@
-import { describe, it, beforeAll, afterAll, expect } from 'vitest';
-import pg from 'pg';
+import { describe, it, beforeAll, beforeEach, afterAll, expect, vi } from 'vitest';
 import request from 'supertest';
 import app from './index.js';
 import { pool } from './db.js';
+import { clearTables, prepareTestDb } from './test/testDb.js';
 
-const schemaSQL = `
-CREATE TABLE IF NOT EXISTS themes (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  name VARCHAR(120) NOT NULL,
-  description VARCHAR(300),
-  color VARCHAR(9) NOT NULL DEFAULT '#324B6B',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE TABLE IF NOT EXISTS sujets (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  theme_id UUID NOT NULL REFERENCES themes(id) ON DELETE CASCADE,
-  title VARCHAR(200) NOT NULL,
-  description TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-`;
-
-beforeAll(async () => {
-  // Les tests vident les tables : on refuse toute base qui n'est pas dédiée aux tests.
-  const url = new URL(process.env.DATABASE_URL!);
-  const db = url.pathname.slice(1);
-  if (!/^\w+_test$/.test(db)) throw new Error(`Base « ${db} » refusée : son nom doit finir par _test`);
-
-  url.pathname = '/postgres';
-  const admin = new pg.Client({ connectionString: url.toString() });
-  await admin.connect();
-  try {
-    const { rowCount } = await admin.query('SELECT 1 FROM pg_database WHERE datname=$1', [db]);
-    if (!rowCount) await admin.query(`CREATE DATABASE ${db}`);
-  } finally {
-    await admin.end();
-  }
-  await pool.query(schemaSQL);
-  await pool.query('TRUNCATE sujets, themes CASCADE');
-});
-
+beforeAll(prepareTestDb);
+beforeEach(clearTables);
 afterAll(() => pool.end());
+
+const T = '/api/v1/themes';
+const S = '/api/v1/sujets';
+const newTheme = async (body: object = {}) => (await request(app).post(T).send({ name: 'Thème', ...body }).expect(201)).body;
+const newSujet = async (themeId: string, body: object = {}) =>
+  (await request(app).post(S).send({ themeId, title: 'Sujet', ...body }).expect(201)).body;
+const search = async (query: Record<string, string>) =>
+  (await request(app).get(S).query(query).expect(200)).body.map((s: { title: string }) => s.title);
 
 describe('API themes/sujets', () => {
   it('CRUD thème', async () => {
@@ -114,33 +86,100 @@ describe('Requêtes invalides', () => {
   });
 });
 
-describe('Import', () => {
-  const data = (title: string, sujetId = 's1') => ({
-    format: 'sujetsIAD', version: 1,
-    themes: [{ id: 'th-import', name: 'Importé' }],
-    sujets: [{ id: sujetId, themeId: 'th-import', title, jalons: [{ id: 'j1' }] }],
-  });
-  const send = (mode: string, d: unknown) => request(app).post('/api/v1/import').send({ mode, data: d });
-  const titles = async () => (await request(app).get('/api/v1/sujets')).body.map((s: { title: string }) => s.title);
-
-  it('fusionner met à jour sans doublon et conserve le reste', async () => {
-    await pool.query('TRUNCATE sujets, themes CASCADE');
-    await request(app).post('/api/v1/themes').send({ name: 'Existant' });
-    expect((await send('fusionner', data('Avant'))).body).toEqual({ themes: 1, sujets: 1 });
-    expect((await send('fusionner', data('Après'))).status).toBe(200);
-    expect(await titles()).toEqual(['Après']);
-    expect((await request(app).get('/api/v1/themes')).body).toHaveLength(2);
+describe('Thèmes et sujets', () => {
+  it('supprimer un thème supprime ses sujets, pas ceux des autres', async () => {
+    const a = await newTheme(), b = await newTheme();
+    await newSujet(a.id, { title: 'A1' });
+    await newSujet(b.id, { title: 'B1' });
+    await request(app).delete(`${T}/${a.id}`).expect(204);
+    expect(await search({})).toEqual(['B1']);
   });
 
-  it('remplacer efface les données existantes', async () => {
-    expect((await send('remplacer', data('Seul', 's2'))).status).toBe(200);
-    expect(await titles()).toEqual(['Seul']);
-    expect((await request(app).get('/api/v1/themes')).body).toHaveLength(1);
+  it('change un sujet de thème sans toucher aux autres champs', async () => {
+    const a = await newTheme(), b = await newTheme();
+    const s = await newSujet(a.id, { title: 'X', description: 'texte' });
+    const { body } = await request(app).put(`${S}/${s.id}`).send({ themeId: b.id }).expect(200);
+    expect(body).toMatchObject({ theme_id: b.id, title: 'X', description: 'texte' });
   });
 
-  it('un fichier refusé ne modifie rien', async () => {
-    const bad = { ...data('Perdu'), themes: [] };
-    expect((await send('remplacer', bad)).status).toBe(400);
-    expect(await titles()).toEqual(['Seul']);
+  it('une modification partielle de thème conserve les autres champs', async () => {
+    const t = await newTheme({ description: 'desc', color: '#0085CC' });
+    const { body } = await request(app).put(`${T}/${t.id}`).send({ name: 'Autre' }).expect(200);
+    expect(body).toMatchObject({ name: 'Autre', description: 'desc', color: '#0085CC' });
+  });
+
+  it('vide une description', async () => {
+    const t = await newTheme({ description: 'desc' });
+    const s = await newSujet(t.id, { description: 'desc' });
+    expect((await request(app).put(`${T}/${t.id}`).send({ description: '' })).body.description).toBe('');
+    expect((await request(app).put(`${S}/${s.id}`).send({ description: '' })).body.description).toBe('');
+  });
+
+  it.each([['thème', T], ['sujet', S]])('GET par id : %s', async (_label, base) => {
+    const t = await newTheme();
+    const item = base === T ? t : await newSujet(t.id);
+    expect((await request(app).get(`${base}/${item.id}`).expect(200)).body).toEqual(item);
+    await request(app).get(`${base}/00000000-0000-4000-8000-000000000000`).expect(404);
+    await request(app).get(`${base}/abc`).expect(400);
+  });
+
+  it('refuse les noms et titres vides ou faits d’espaces', async () => {
+    const t = await newTheme();
+    await request(app).post(T).send({ name: '   ' }).expect(400);
+    await request(app).post(S).send({ themeId: t.id, title: '   ' }).expect(400);
+  });
+
+  it.each(['rouge', '#12', '#GGGGGG'])('refuse la couleur %s', async color => {
+    await request(app).post(T).send({ name: 'X', color }).expect(400);
+  });
+});
+
+describe('Recherche', () => {
+  let themeA: string;
+  beforeEach(async () => {
+    themeA = (await newTheme({ name: 'A' })).id;
+    const b = (await newTheme({ name: 'B' })).id;
+    await newSujet(themeA, { title: 'La Fable', description: 'La Fontaine' });
+    await newSujet(themeA, { title: 'Utopie', description: 'Thomas More' });
+    await newSujet(b, { title: 'Réduction 50%', description: 'fable moderne' });
+  });
+
+  it('dans le titre et la description, sans tenir compte de la casse', async () => {
+    expect(await search({ q: 'utop' })).toEqual(['Utopie']);
+    expect(await search({ q: 'FONTAINE' })).toEqual(['La Fable']);
+    expect((await search({ q: 'FABLE' })).sort()).toEqual(['La Fable', 'Réduction 50%']);
+  });
+  it('combinée au filtre par thème', async () => {
+    expect(await search({ q: 'fable', themeId: themeA })).toEqual(['La Fable']);
+  });
+  it('une tentative d’injection SQL reste sans effet', async () => {
+    expect(await search({ q: "'; DROP TABLE sujets; --" })).toEqual([]);
+    expect(await search({})).toHaveLength(3);
+  });
+  it('% et _ et \\ sont cherchés tels quels', async () => {
+    expect(await search({ q: '%' })).toEqual(['Réduction 50%']);
+    expect(await search({ q: '_' })).toEqual([]);
+    expect(await search({ q: '\\' })).toEqual([]);
+  });
+});
+
+describe('Robustesse', () => {
+  it('une erreur de base donne un 500 sans détail technique', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const query = vi.spyOn(pool, 'query').mockImplementationOnce(() => Promise.reject(new Error('mot de passe secret')) as never);
+    try {
+      const res = await request(app).get(T).expect(500);
+      expect(res.body).toEqual({ error: 'erreur interne' });
+      expect(res.text).not.toContain('secret');
+      expect(log).toHaveBeenCalled();
+    } finally {
+      query.mockRestore();
+      log.mockRestore();
+    }
+  });
+
+  it('le serveur répond encore après une requête invalide', async () => {
+    await request(app).post(T).send({}).expect(400);
+    expect((await request(app).get('/api/v1/health').expect(200)).body).toEqual({ status: 'ok' });
   });
 });

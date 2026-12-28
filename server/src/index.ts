@@ -2,7 +2,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import cors from 'cors';
 import { pool } from './db.js';
 import { z, ZodError } from 'zod';
-import { exportSchema, importData } from './importer.js';
+import { colorSchema, exportSchema, importData } from './importer.js';
 
 const app = express();
 
@@ -22,7 +22,12 @@ app.get('/api/v1/themes', wrap(async (_req, res) => {
   const { rows } = await pool.query('SELECT * FROM themes ORDER BY name');
   res.json(rows);
 }));
-const themeSchema = z.object({ name: z.string().min(1).max(120), description: z.string().max(300).optional(), color: z.string().max(9).optional() });
+app.get('/api/v1/themes/:id', wrap(async (req, res) => {
+  const { rows } = await pool.query('SELECT * FROM themes WHERE id=$1', [req.params.id]);
+  if (!rows[0]) return res.status(404).json({ error: 'not found' });
+  res.json(rows[0]);
+}));
+const themeSchema = z.object({ name: z.string().trim().min(1).max(120), description: z.string().max(300).optional(), color: colorSchema.optional() });
 app.post('/api/v1/themes', wrap(async (req, res) => {
   const p = themeSchema.parse(req.body);
   const { rows } = await pool.query(
@@ -50,12 +55,17 @@ app.get('/api/v1/sujets', wrap(async (req, res) => {
   const params: any[] = [];
   let sql = 'SELECT * FROM sujets WHERE 1=1';
   if (themeId) { params.push(themeId); sql += ` AND theme_id=$${params.length}`; }
-  if (q) { params.push(`%${q}%`); sql += ` AND (title ILIKE $${params.length} OR description ILIKE $${params.length})`; }
+  if (q) { params.push(`%${q.replace(/[\\%_]/g, '\\$&')}%`); sql += ` AND (title ILIKE $${params.length} OR description ILIKE $${params.length})`; }
   sql += ' ORDER BY title';
   const { rows } = await pool.query(sql, params);
   res.json(rows);
 }));
-const sujetSchema = z.object({ themeId: z.string().uuid(), title: z.string().min(1).max(200), description: z.string().optional() });
+app.get('/api/v1/sujets/:id', wrap(async (req, res) => {
+  const { rows } = await pool.query('SELECT * FROM sujets WHERE id=$1', [req.params.id]);
+  if (!rows[0]) return res.status(404).json({ error: 'not found' });
+  res.json(rows[0]);
+}));
+const sujetSchema = z.object({ themeId: z.string().uuid(), title: z.string().trim().min(1).max(200), description: z.string().optional() });
 app.post('/api/v1/sujets', wrap(async (req, res) => {
   const p = sujetSchema.parse(req.body);
   const { rows } = await pool.query(
@@ -64,7 +74,7 @@ app.post('/api/v1/sujets', wrap(async (req, res) => {
   res.status(201).json(rows[0]);
 }));
 app.put('/api/v1/sujets/:id', wrap(async (req, res) => {
-  const p = z.object({ themeId: z.string().uuid().optional(), title: z.string().min(1).max(200).optional(), description: z.string().optional() }).parse(req.body);
+  const p = z.object({ themeId: z.string().uuid().optional(), title: z.string().trim().min(1).max(200).optional(), description: z.string().optional() }).parse(req.body);
   const { rows } = await pool.query(
     'UPDATE sujets SET theme_id=COALESCE($1,theme_id), title=COALESCE($2,title), description=COALESCE($3,description), updated_at=now() WHERE id=$4 RETURNING *',
     [p.themeId ?? null, p.title ?? null, p.description ?? null, req.params.id]);

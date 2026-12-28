@@ -34,7 +34,7 @@ export function parseExport(text: string): { data: ExportFile; jalons: number } 
   if (d.format && d.format !== 'sujetsIAD') throw new Error('format');
   const themes: ExportFile['themes'] = d.themes.map((t: any) => ({
     id: String(t.id || crypto.randomUUID()),
-    name: String(t.name || 'Sans nom'),
+    name: String(t.name || '').trim() || 'Sans nom',
     description: String(t.description || ''),
     color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : '#324B6B',
   }));
@@ -48,7 +48,7 @@ export function parseExport(text: string): { data: ExportFile; jalons: number } 
       sujets: kept.map((s: any) => ({
         id: String(s.id || crypto.randomUUID()),
         themeId: String(s.themeId),
-        title: String(s.title || 'Sans titre'),
+        title: String(s.title || '').trim() || 'Sans titre',
         description: String(s.description || ''),
       })),
     },

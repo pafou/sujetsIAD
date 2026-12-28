@@ -59,3 +59,14 @@ jobs:
           TEST_DATABASE_URL: postgres://sujetsiad:sujetsiad@localhost:5432/sujetsiad_test
         run: npm test
         working-directory: server
+
+      - name: Run client tests
+        run: npm test
+        working-directory: client
+
+      # Chrome est préinstallé sur les runners ubuntu-latest
+      - name: Run end-to-end tests
+        env:
+          E2E_DATABASE_URL: postgres://sujetsiad:sujetsiad@localhost:5432/sujetsiad_e2e_test
+        run: npm run test:e2e
+        working-directory: client
